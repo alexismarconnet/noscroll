@@ -106,6 +106,7 @@ jobs:
             echo "::error::Le code de test est dans l'appli distribuée"; exit 1
           fi
           plutil -p "$app/Info.plist"
+          test "$(plutil -extract UIDeviceFamily json -o - "$app/Info.plist")" = "[1]" || { echo "::error::L'appli doit être pour iPhone seulement"; exit 1; }
           mkdir Payload
           cp -R "$app" Payload/
           zip -qry NoScroll.ipa Payload
@@ -124,4 +125,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" NoScroll.ipa \
             --title "NoScroll $GITHUB_REF_NAME" \
-            --notes "Télécharge **NoScroll.ipa** ci-dessous, puis installe-le avec Sideloadly (voir le README)."
+            --notes "Télécharge **NoScroll.ipa** ci-dessous, puis installe-le avec Sideloadly (voir le README)." \
+            || gh release upload "$GITHUB_REF_NAME" NoScroll.ipa --clobber   # déjà créée par un autre run

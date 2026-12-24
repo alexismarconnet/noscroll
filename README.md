@@ -86,7 +86,7 @@ Pour modifier et obtenir une nouvelle appli, sans rien installer :
 
 1. Ouvre le fichier sur GitHub et clique sur le crayon.
 2. Modifie-le, puis clique sur **Commit changes**. La compilation démarre toute seule.
-3. Attends que le run **Build** soit vert dans [Actions](../../actions) (les tests prennent un moment) et télécharge le .ipa.
+3. Attends que le run **Build** soit vert dans [Actions](../../actions) (une vingtaine de minutes, plus si GitHub n'a pas de Mac libre tout de suite) et télécharge le .ipa.
 
 Depuis le PC, c'est :
 

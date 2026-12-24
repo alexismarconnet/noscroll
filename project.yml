@@ -12,7 +12,6 @@ settings:
     SWIFT_VERSION: "5.0"            # mode de langage Swift 5 (compilateur 5.9 ou plus récent)
     MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"    # remplacé par le numéro de run dans la CI
-    TARGETED_DEVICE_FAMILY: "1"     # iPhone
 
 targets:
   NoScroll:
@@ -27,6 +26,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.noscroll.app
+        TARGETED_DEVICE_FAMILY: "1"      # iPhone seulement
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     info:
