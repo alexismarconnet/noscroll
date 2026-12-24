@@ -65,7 +65,8 @@ export async function open(site, { filtered = true, on, off, pages, delay, csp }
     ...playwright.devices['iPhone 15'],
     ...(sites[site].width ? { userAgent: DESKTOP_USER_AGENT } : {}),
     locale: 'fr-FR',
-    // Dans l'appli, le style est posé depuis un « monde » isolé, non soumis à la CSP du site.
+    // Playwright a besoin de cette permission sur les vrais sites. Elle est retirée quand on teste
+    // justement un site verrouillé.
     bypassCSP: !csp,
     storageState,
   });
@@ -122,7 +123,7 @@ export async function eventually(condition, timeout = 5000) {
 export async function stays(condition, duration = 1200) {
   const end = Date.now() + duration;
   while (Date.now() < end) {
-    if (!(await condition())) return false;
+    if (!(await Promise.resolve().then(condition).catch(() => false))) return false;
     await new Promise((resolve) => { setTimeout(resolve, 100); });
   }
   return true;

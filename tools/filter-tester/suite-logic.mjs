@@ -147,6 +147,8 @@ export async function testInstagramPages() {
   // Le vrai Instagram et YouTube interdisent innerHTML et les styles ajoutés.
   page = await open('instagram', { pages: instagram, csp: "script-src 'unsafe-inline' 'unsafe-eval'; style-src 'none'; require-trusted-types-for 'script'" });
   await page.goto(home);
+  check('site très verrouillé (CSP) : les Reels sont masqués quand même',
+    (await visible(page, '#nav-reels, #tab-reels, #reel')) === 0 && (await visible(page, '#photo, #home')) === 2);
   await push(page, '/reels/');
   check('site très verrouillé (CSP) : l’écran de blocage s’affiche et couvre tout',
     await eventually(() => page.evaluate((s) => {
@@ -230,10 +232,12 @@ export async function testYouTubePages() {
   await done(page);
 
   // À certains visiteurs, YouTube renvoie /watch?v=ID vers /shorts/ID. Ici, la fausse page /watch
-  // repart aussitôt, avant les filtres, comme un renvoi du serveur.
+  // repart aussitôt, avant les filtres, comme un renvoi du serveur. Et comme le vrai site, la page
+  // du Short réécrit son adresse peu après son ouverture.
   let watchPages = 0;
   let refuses = true;
   page = await open('youtube', { pages: (where) => {
+    if (where.startsWith('/shorts/')) return `${youtube(where)}<script>setTimeout(() => history.replaceState({}, '', location.pathname + '?ra=m'), 400);</script>`;
     if (where !== '/watch' || !refuses) return youtube(where);
     watchPages += 1;
     return '<script>window.NoScroll = { addHideRule() {}, start() {} }; location.replace("/shorts/aB3_-x");</script>';

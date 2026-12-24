@@ -8,6 +8,7 @@ class WebTestCase: XCTestCase {
     private(set) var defaults: UserDefaults!
     private(set) var opened: [URL] = []
     private var controllers: [WebController] = []
+    private var pageNumber = 0
     private let suite = "noscroll.tests.web"
 
     override func setUp() async throws {
@@ -39,10 +40,13 @@ class WebTestCase: XCTestCase {
         var headers = ["Content-Type": "text/html; charset=utf-8"]
         headers["Content-Security-Policy"] = csp
         let response = try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers))
-        let html = "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width\"></head><body>\(body)</body></html>"
+        // Un numéro par page : sinon l'ancienne page, à la même adresse, passerait pour la nouvelle.
+        pageNumber += 1
+        let number = pageNumber
+        let html = "<!doctype html><html data-page=\"\(number)\"><head><meta name=\"viewport\" content=\"width=device-width\"></head><body>\(body)</body></html>"
         controller.webView.loadSimulatedRequest(URLRequest(url: url), response: response, responseData: Data(html.utf8))
         let ready = await eventually {
-            await self.js("location.href === '\(address)' && document.readyState === 'complete' && Boolean(window.NoScroll)", in: controller) as? Bool == true
+            await self.js("document.documentElement.dataset.page === '\(number)' && location.href === '\(address)' && document.readyState === 'complete' && Boolean(window.NoScroll)", in: controller) as? Bool == true
         }
         XCTAssertTrue(ready, "la page factice \(address) ne s'est pas chargée avec les filtres")
     }

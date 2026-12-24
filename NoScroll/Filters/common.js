@@ -30,6 +30,7 @@
   let lastHref = null;
   let blocked = false;
   let redirecting = false;
+  let refused = false;            // le site a annulé nos redirections : cette page n'en tente plus
 
   function isOn(filter) {
     return Boolean(config.filters[filter]);
@@ -187,7 +188,8 @@
   // la même chose dans Navigation.swift.
   function allowsAnotherRedirect() {
     const count = redirectCount();
-    if (count >= MAX_REDIRECTS) return false;
+    if (count >= MAX_REDIRECTS) refused = true;
+    if (refused) return false;
     redirectCount(count + 1);
     return true;
   }
@@ -233,8 +235,9 @@
     history[name] = function (state, title, address) {
       if (address !== undefined && address !== null) {
         const result = verdict(address);
-        // Redirection : inutile de laisser le site ouvrir la vidéo courte.
-        if (result && result.redirect) return redirectTo(result.redirect, name === 'pushState');
+        // Redirection : inutile de laisser le site ouvrir la vidéo courte. Mais une fois la page
+        // bloquée, YouTube réécrit encore son adresse : ne pas repartir pour un tour.
+        if (result && result.redirect && !refused) return redirectTo(result.redirect, name === 'pushState');
       }
       const value = original.apply(this, arguments);
       checkUrl();

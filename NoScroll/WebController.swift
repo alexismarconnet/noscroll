@@ -33,6 +33,7 @@ final class WebController: NSObject, ObservableObject {
     private var redirects = RedirectCounter()
     private let defaults: UserDefaults
     private let refreshControl = UIRefreshControl()
+    private var enabledFilters: Set<String> { defaults.enabledFilters(for: platform) }
 
     init(platform: Platform, defaults: UserDefaults = .standard) {
         self.platform = platform
@@ -92,9 +93,12 @@ final class WebController: NSObject, ObservableObject {
         webView.goForward()
     }
 
+    /// Sans page d'avant, ou si elle est elle-même interdite, on repart de l'accueil.
     func dismissBlock() {
         blockedTitle = nil
-        if webView.url == nil { goHome() }
+        guard let url = webView.url, platform.site.verdict(for: url, enabled: enabledFilters) == .allow else {
+            return goHome()
+        }
     }
 
     func reload() {
@@ -123,10 +127,10 @@ final class WebController: NSObject, ObservableObject {
     }
 
     private func installScripts() {
-        let scripts = FilterScripts(platform: platform, enabled: defaults.enabledFilters(for: platform))
+        let scripts = FilterScripts(platform: platform, enabled: enabledFilters)
         let content = webView.configuration.userContentController
         content.removeAllUserScripts()
-        // « Monde » isolé : le style passe même si le site interdit les styles ajoutés (CSP).
+        // « Monde » isolé : le code du site ne peut ni voir ni modifier celui-ci.
         content.addUserScript(WKUserScript(
             source: scripts.config + scripts.style, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .defaultClient))
         // « Monde » de la page : nécessaire pour intercepter history.pushState.
@@ -165,7 +169,7 @@ extension WebController: WKNavigationDelegate {
             method: action.request.httpMethod ?? "GET",
             currentHost: webView.url?.host)
 
-        switch request.decision(on: platform.site, enabled: defaults.enabledFilters(for: platform)) {
+        switch request.decision(on: platform.site, enabled: enabledFilters) {
         case .allow:
             return .allow
         case .cancel:

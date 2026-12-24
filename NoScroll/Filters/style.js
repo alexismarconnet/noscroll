@@ -24,6 +24,15 @@
     return css;
   }
 
+  // Un site peut interdire les balises <style> (règle « CSP »), mais pas les feuilles de style
+  // construites en JS (iOS 16.4 ou plus récent).
+  function insertWithoutTag(css) {
+    if (!('adoptedStyleSheets' in document)) return;
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(css);
+    document.adoptedStyleSheets = Array.from(document.adoptedStyleSheets).concat(sheet);
+  }
+
   function insert() {
     const root = document.documentElement;
     if (!root) return false;
@@ -33,6 +42,7 @@
       style.id = STYLE_ID;
       style.textContent = activeCSS();
       root.appendChild(style);
+      if (!style.sheet || !style.sheet.cssRules.length) insertWithoutTag(style.textContent);
     }
     return true;
   }

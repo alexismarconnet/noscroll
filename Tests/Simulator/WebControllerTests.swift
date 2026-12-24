@@ -85,6 +85,21 @@ final class WebControllerTests: WebTestCase {
         XCTAssertTrue(forward)
     }
 
+    /// Le site a changé d'adresse sans prévenir les filtres, puis une page entière a été bloquée :
+    /// fermer l'écran ne doit pas révéler la page interdite restée dessous.
+    func testClosingTheBlockScreenNeverRevealsAForbiddenPage() async throws {
+        let controller = try makeController(.instagram)
+        let hidden = "<script>window.savedPush = history.pushState.bind(history);</script>"
+        try await show(hidden + feed, at: home, in: controller)
+        await js("savedPush({}, '', '/reels/'); location.href = '/reel/B/'; 1", in: controller)
+        let blocked = await eventually { controller.blockedTitle != nil }
+        XCTAssertTrue(blocked)
+        XCTAssertEqual(controller.webView.url?.path, "/reels")
+        controller.goBack()
+        XCTAssertNil(controller.blockedTitle)
+        XCTAssertEqual(controller.webView.url?.absoluteString, home)
+    }
+
     func testBlockedVeryFirstPageLeadsHome() async throws {
         let controller = try makeController(.instagram)
         controller.webView.load(URLRequest(url: try XCTUnwrap(URL(string: home + "reels/"))))
@@ -141,17 +156,23 @@ final class WebControllerTests: WebTestCase {
     /// Défaut n° 7 de l'audit : chaque interrupteur rechargeait la page aussitôt.
     func testSettingsApplyOnReturnToTheTab() async throws {
         let controller = try makeController(.instagram)
+        controller.loadHomeIfNeeded()   // comme dans l'appli
         try await show(feed, at: home, in: controller)
+        var loads = 0
+        let watcher = controller.webView.publisher(for: \.isLoading).dropFirst().filter { $0 }.sink { _ in loads += 1 }
+        defer { watcher.cancel() }
+
         controller.isActive = false   // onglet Réglages ouvert
         defaults.set(true, forKey: SettingKey.filter("igExplore"))
         controller.settingsChanged()
         defaults.set(false, forKey: SettingKey.filter("igReels"))
         controller.settingsChanged()
         await wait(seconds: 0.5)
-        XCTAssertFalse(controller.webView.isLoading, "rien ne se recharge pendant les réglages")
+        XCTAssertEqual(loads, 0, "rien ne se recharge pendant les réglages")
 
         controller.isActive = true
-        XCTAssertTrue(controller.webView.isLoading, "un seul rechargement, au retour")
+        let reloaded = await eventually(timeout: 3) { loads > 0 }
+        XCTAssertTrue(reloaded, "un rechargement, au retour")
         controller.webView.stopLoading()
 
         try await show(feed, at: home, in: controller)
@@ -161,10 +182,14 @@ final class WebControllerTests: WebTestCase {
 
     func testUnchangedSettingsDoNotReload() async throws {
         let controller = try makeController(.instagram)
+        controller.loadHomeIfNeeded()
         try await show(feed, at: home, in: controller)
         controller.isActive = false
         controller.isActive = true
+        await wait(seconds: 0.5)
         XCTAssertFalse(controller.webView.isLoading)
+        let samePage = await js("Boolean(document.getElementById('photo'))", in: controller) as? Bool
+        XCTAssertEqual(samePage, true, "la même page est toujours là")
     }
 
     func testEachTabKeepsItsOwnPage() {
