@@ -62,6 +62,7 @@ export async function testInstagramPages() {
   await page.goto(home);
   check('le Reel du fil n’apparaît pas, même un instant, au chargement',
     (await page.evaluate(() => window.reelSeenWhileLoading)) === false);
+  check('la largeur d’écran reste celle de l’iPhone', (await page.evaluate(() => innerWidth)) < 500);
   check('liens et onglets Reels masqués', (await visible(page, '#nav-reels, #tab-reels, #absolute')) === 0);
   check('publication Reel masquée en entier dans le fil', (await visible(page, '#reel')) === 0);
   check('photo, photo en musique, accueil et Explorer visibles',
@@ -287,6 +288,14 @@ export async function testSnapchatPages() {
   await page.goto(home);
   check('Spotlight et Stories masqués, chat visible', await eventually(async () => (await visible(page, '#spot, #spot-web, #spot-button, #stories')) === 0
     && (await visible(page, '#chat')) === 1));
+  const width = () => page.evaluate(() => innerWidth);
+  const isWide = async () => (await width()) >= 768;  // seuil de Snapchat, relevé en décembre 2026
+  check('Snapchat se croit sur un écran large (sinon il cache la connexion)', await eventually(isWide), await width());
+  await page.evaluate(() => {
+    document.querySelector('meta[name="viewport"]').remove();
+    document.head.insertAdjacentHTML('beforeend', '<meta name="viewport" content="width=device-width, initial-scale=1">');
+  });
+  check('… même quand le site remet sa propre largeur', await eventually(isWide), await width());
   check('le chat n’est pas bloqué', await stays(async () => (await visible(page, SCREEN)) === 0));
   await push(page, '/@marie/spotlight/abc');
   check('Spotlight d’un compte : bloqué', await eventually(async () => (await visible(page, SCREEN)) === 1));

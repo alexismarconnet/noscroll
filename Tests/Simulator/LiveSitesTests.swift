@@ -37,6 +37,11 @@ final class LiveSitesTests: WebTestCase {
         XCTAssertGreaterThan(videos, 0, "les vidéos normales restent visibles")
     }
 
+    /// Google demande parfois un captcha aux machines de GitHub : on ne peut alors rien vérifier.
+    private func skipIfCaptcha(_ controller: WebController) throws {
+        try XCTSkipIf(controller.webView.url?.host == "www.google.com", "Google demande un captcha à cette machine")
+    }
+
     func testYouTubeShortOpensAsAnOrdinaryVideo() async throws {
         let controller = try await openYouTubeSearch()
         let script = "document.querySelector('\(shortLinks)').getAttribute('href').match(/shorts\\/([\\w-]+)/)[1]"
@@ -47,12 +52,11 @@ final class LiveSitesTests: WebTestCase {
             controller.blockedTitle == RedirectCounter.refusedTitle   // YouTube refuse la vidéo normale à certains visiteurs
                 || (controller.webView.url?.path == "/watch" && controller.webView.url?.query?.contains("v=\(id)") == true)
         }
+        try skipIfCaptcha(controller)
         XCTAssertTrue(settled, "\(String(describing: controller.webView.url))")
     }
 
-    private func checkLoginForm(_ platform: Platform, at address: String, field: String) async throws {
-        let controller = try makeController(platform)
-        try await open(address, in: controller)
+    private func expectForm(with field: String, in controller: WebController) async {
         let shown = await eventually(timeout: 45) { await self.visible(field, in: controller) > 0 }
         let text = await js("document.body.innerText.slice(0, 300)", in: controller) as? String ?? ""
         XCTAssertTrue(shown, "pas de formulaire sur \(String(describing: controller.webView.url)) : \(text)")
@@ -60,16 +64,33 @@ final class LiveSitesTests: WebTestCase {
         XCTAssertTrue(opened.isEmpty, "la connexion est partie dans Safari : \(opened)")
     }
 
-    func testInstagramLoginFormOpens() async throws {
-        try await checkLoginForm(.instagram, at: "https://www.instagram.com/accounts/login/", field: "input[type=password]")
+    /// Par le même chemin que l'utilisateur : Instagram refuse l'adresse directe aux machines de GitHub.
+    func testInstagramLoginFormOpensFromTheHomePage() async throws {
+        let controller = try makeController(.instagram)
+        controller.loadHomeIfNeeded()
+        let tapLogin = """
+            (() => {
+              const link = [...document.querySelectorAll('a, button, span, [role=button]')].reverse()
+                .find(e => ['Log in', 'Se connecter'].includes(e.textContent.trim()) && e.getClientRects().length > 0);
+              if (link) link.click();
+              return Boolean(link);
+            })()
+            """
+        let tapped = await eventually(timeout: 60) { await self.js(tapLogin, in: controller) as? Bool == true }
+        XCTAssertTrue(tapped, "« Se connecter » introuvable sur l'accueil")
+        await expectForm(with: "input[type=password]", in: controller)
     }
 
     func testGoogleLoginFormOpens() async throws {
-        try await checkLoginForm(.youtube, at: "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fm.youtube.com%2F",
-                                 field: "input[name=identifier]")
+        let controller = try makeController(.youtube)
+        try await open("https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fm.youtube.com%2F", in: controller)
+        await expectForm(with: "input[name=identifier]", in: controller)
     }
 
+    /// Sur un écran étroit, Snapchat remplace ce formulaire par « Télécharger Snapchat ».
     func testSnapchatLoginFormOpens() async throws {
-        try await checkLoginForm(.snapchat, at: "https://www.snapchat.com/web", field: "input[type=text]")
+        let controller = try makeController(.snapchat)
+        controller.loadHomeIfNeeded()
+        await expectForm(with: "input[type=text]", in: controller)
     }
 }

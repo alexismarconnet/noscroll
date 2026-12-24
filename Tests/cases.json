@@ -84,7 +84,9 @@
     { "site": "youtube", "url": "https://accounts.youtube.com/accounts/SetSID", "expect": true },
     { "site": "youtube", "url": "https://accounts.google.fr/accounts/SetSID", "expect": true },
     { "site": "youtube", "url": "https://accounts.google.exemple.com/", "expect": false },
+    { "site": "youtube", "url": "https://www.google.com/sorry/index?continue=https://m.youtube.com/", "expect": true },
     { "site": "youtube", "url": "https://www.google.com/search?q=chat", "expect": false },
+    { "site": "youtube", "url": "https://www.google.com/search?q=/sorry/", "expect": false },
     { "site": "youtube", "url": "https://www.instagram.com/", "expect": false },
 
     { "site": "snapchat", "url": "https://accounts.snapchat.com/v2/login", "expect": true },

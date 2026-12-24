@@ -30,6 +30,8 @@ struct Site: Decodable {
     }
 
     let home: URL
+    /// Largeur de page annoncée au site, s'il lui faut sa version « ordinateur ».
+    let width: Int?
     let hosts: [String]
     let login: [Login]
     let filters: [Filter]

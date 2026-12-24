@@ -1,3 +1,4 @@
+import Combine
 import WebKit
 import XCTest
 @testable import NoScroll
@@ -98,12 +99,14 @@ final class WebControllerTests: WebTestCase {
     func testShortOpensAsAnOrdinaryVideo() async throws {
         let controller = try makeController(.youtube)
         try await show("<p>accueil</p>", at: "https://m.youtube.com/", in: controller)
+        // Seule la demande compte ici : la réponse de YouTube est vérifiée dans LiveSitesTests.
+        var asked: [String] = []
+        let watcher = controller.webView.publisher(for: \.url).sink { asked.append($0?.absoluteString ?? "") }
+        defer { watcher.cancel() }
         await js("location.href = '/shorts/dQw4w9WgXcQ'; 1", in: controller)
-        let settled = await eventually(timeout: 20) {
-            controller.blockedTitle == RedirectCounter.refusedTitle   // YouTube refuse la vidéo normale à certains visiteurs
-                || (controller.webView.url?.path == "/watch" && controller.webView.url?.query?.contains("v=dQw4w9WgXcQ") == true)
-        }
-        XCTAssertTrue(settled, "\(String(describing: controller.webView.url))")
+        let redirected = await eventually { asked.contains("https://m.youtube.com/watch?v=dQw4w9WgXcQ") }
+        XCTAssertTrue(redirected, "adresses demandées : \(asked)")
+        XCTAssertFalse(asked.contains { $0.contains("/shorts/") }, "le Short n'est jamais ouvert")
     }
 
     func testOtherSitesOpenOutside() async throws {
@@ -177,6 +180,21 @@ final class WebControllerTests: WebTestCase {
         XCTAssertTrue(!instagram.isActive && youtube.isActive)
         store.setActive(nil)
         XCTAssertTrue(!instagram.isActive && !youtube.isActive)
+    }
+
+    /// Sous 768 points de large, Snapchat cache sa connexion et propose de télécharger son appli.
+    func testOnlySnapchatSeesAWideScreen() async throws {
+        for platform in Platform.allCases {
+            let controller = try makeController(platform)
+            try await show("<p>x</p>", at: platform.site.home.absoluteString, in: controller)
+            let expected = platform == .snapchat ? 768...1100 : 300...500
+            var width = 0
+            let ok = await eventually {
+                width = await self.js("innerWidth", in: controller) as? Int ?? 0
+                return expected.contains(width)
+            }
+            XCTAssertTrue(ok, "\(platform.title) : \(width) points de large")
+        }
     }
 
     func testSitesSeeTheRightBrowser() async throws {

@@ -15,6 +15,10 @@ async function load(page, url, scroll = 0) {
   }
 }
 
+// Google demande parfois un captcha aux machines de GitHub : on ne peut alors rien vérifier.
+const CAPTCHA = 'Google demande un captcha à cette machine';
+const isCaptcha = (page) => /^https:\/\/www\.google\.com\/sorry\//.test(page.url());
+
 export async function testYouTube() {
   console.log('\nYouTube (vrai site)');
   const search = `${sites.youtube.home}results?search_query=chat+drole+shorts`;
@@ -51,14 +55,18 @@ export async function testYouTube() {
     if (r.request().isNavigationRequest() && r.status() === 303 && r.url().includes('/watch')) refusals += 1;
   });
   const isSettled = async () => isWatch() || (refusals > 0 && (await visible(page, SCREEN)) === 1);
-  const outcome = () => (refusals ? `YouTube a refusé ${refusals} fois, ${page.url()}` : page.url());
+  const checkShort = async (name) => {
+    const ok = await eventually(async () => isCaptcha(page) || isSettled(), 20000);
+    if (isCaptcha(page)) return skip(name, CAPTCHA);
+    check(name, ok, refusals ? `YouTube a refusé ${refusals} fois, ${page.url()}` : page.url());
+    return check('… et la page ne bouge plus ensuite', await stays(isSettled, 5000), page.url());
+  };
   await page.goto(`${sites.youtube.home}shorts/${id}`, { waitUntil: 'commit' }).catch(() => {});
-  check('/shorts/ID (chargement complet) → vidéo normale, ou blocage si YouTube refuse', await eventually(isSettled, 20000), outcome());
+  await checkShort('/shorts/ID (chargement complet) → vidéo normale, ou blocage si YouTube refuse');
   await load(page, sites.youtube.home);
   refusals = 0;
   await push(page, `/shorts/${id}`).catch(() => {});
-  check('/shorts/ID (navigation interne) → vidéo normale, ou blocage si YouTube refuse', await eventually(isSettled, 20000), outcome());
-  check('la page ne bouge plus ensuite', await stays(isSettled, 5000), outcome());
+  await checkShort('/shorts/ID (navigation interne) → vidéo normale, ou blocage si YouTube refuse');
 
   await load(page, `${sites.youtube.home}@MrBeast`);
   const tabs = await page.evaluate(() => [...document.querySelectorAll('yt-tab-shape')]
@@ -95,8 +103,11 @@ export async function testInstagram() {
   if (storageState) {
     check('le fil montre encore des publications', (await visible(page, 'article')) > 0);
   } else {
-    await load(page, `${home}accounts/login/`);
-    check('la page de connexion reste utilisable', (await visible(page, 'input[type="password"]')) > 0 && (await visible(page, SCREEN)) === 0);
+    // Par le même chemin que dans l'appli : Instagram refuse l'adresse directe aux machines de GitHub.
+    const hasForm = async () => (await visible(page, 'input[type="password"]')) > 0;
+    await page.getByText('Refuser les cookies optionnels').first().click({ timeout: 5000 }).catch(() => {});  // en Europe seulement
+    if (!(await hasForm())) await page.getByText('Se connecter', { exact: true }).first().click({ timeout: 10000 }).catch(() => {});
+    check('« Se connecter » ouvre le formulaire', (await eventually(hasForm, 20000)) && (await visible(page, SCREEN)) === 0, path(page));
     skip('fil, messages et stories', 'il faut un compte : voir --state dans le README');
   }
   await load(page, `${home}reels/`);

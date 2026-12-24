@@ -52,7 +52,8 @@ jobs:
             -derivedDataPath build-tests -resultBundlePath tests.xcresult \
             -parallel-testing-enabled NO \
             -skip-testing:NoScrollTests/LiveSitesTests \
-            CODE_SIGN_IDENTITY=- | tee tests.log | grep -E "error:|^Test (Case|Suite)|Executed|\*\* TEST|skipped"
+            CODE_SIGN_IDENTITY=- | tee tests.log \
+            | grep -E "error:|^Test Case.*(passed|failed|skipped)|Executed|\*\* TEST" | grep -v "error: (null)"
 
       - name: Garder le détail des tests en échec
         if: failure()

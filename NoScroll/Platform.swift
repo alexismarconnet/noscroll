@@ -24,7 +24,7 @@ enum Platform: String, CaseIterable, Identifiable {
     }
 
     /// Snapchat refuse les navigateurs mobiles : on lui demande sa version « ordinateur ».
-    var wantsDesktopPage: Bool { self == .snapchat }
+    var wantsDesktopPage: Bool { site.width != nil }
 
     /// Navigateur annoncé aux sites (User-Agent).
     var userAgent: String {

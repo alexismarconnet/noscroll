@@ -16,7 +16,7 @@ export function config(name, { on = [], off = [] } = {}) {
   const filters = Object.fromEntries(site.filters.map(({ id, on: byDefault }) => [
     id, (byDefault || on.includes(id)) && !off.includes(id),
   ]));
-  return { home: site.home, hosts: site.hosts, rules: site.rules, filters, css: read(`${name}.css`) };
+  return { home: site.home, width: site.width, hosts: site.hosts, rules: site.rules, filters, css: read(`${name}.css`) };
 }
 
 export function scripts(name, changes) {

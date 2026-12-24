@@ -15,7 +15,9 @@ final class FilterScriptsTests: XCTestCase {
         for platform in Platform.allCases {
             let enabled = Set(platform.site.filters.filter(\.on).map(\.id))
             let config = try config(platform, enabled)
-            XCTAssertEqual(Set(config.keys), ["home", "hosts", "rules", "filters", "css"])
+            let keys: Set = ["home", "hosts", "rules", "filters", "css"]
+            XCTAssertEqual(Set(config.keys), platform == .snapchat ? keys.union(["width"]) : keys)
+            XCTAssertEqual(config["width"] as? Int, platform.site.width)
             XCTAssertEqual(config["home"] as? String, platform.site.home.absoluteString)
             XCTAssertEqual(config["hosts"] as? [String], platform.site.hosts)
 

@@ -27,7 +27,8 @@
       { "host": "accounts.google.ca" },
       { "host": "accounts.google.lu" },
       { "host": "consent.google.com" },
-      { "host": "gds.google.com" }
+      { "host": "gds.google.com" },
+      { "host": "www.google.com", "path": "^/sorry(/|$)" }
     ],
     "filters": [
       { "id": "ytShorts", "title": "Bloquer les Shorts", "on": true,
@@ -44,6 +45,7 @@
   },
   "snapchat": {
     "home": "https://www.snapchat.com/web",
+    "width": 800,
     "hosts": ["snapchat.com"],
     "login": [],
     "filters": [

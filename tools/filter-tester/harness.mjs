@@ -2,7 +2,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import playwright from 'playwright';
-import { here, scripts } from './lib.mjs';
+import { here, scripts, sites } from './lib.mjs';
 
 const args = process.argv.slice(2);
 const option = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -15,10 +15,8 @@ const shots = join(here, 'captures');
 mkdirSync(shots, { recursive: true });
 export const shot = (page, name) => page.screenshot({ path: join(shots, `${name}.png`) }).catch(() => {});
 
-const DESKTOP = {
-  userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15',
-  viewport: { width: 980, height: 1700 },
-};
+// L'écran reste celui d'un iPhone : seul le navigateur annoncé change, comme dans Platform.swift.
+const DESKTOP_USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15';
 
 export const results = { passed: 0, failed: [], skipped: [] };
 export function check(name, ok, detail = '') {
@@ -64,7 +62,8 @@ const NO_VIDEO = `
  */
 export async function open(site, { filtered = true, on, off, pages, delay, csp } = {}) {
   const context = await browser.newContext({
-    ...(site === 'snapchat' ? DESKTOP : playwright.devices['iPhone 15']),
+    ...playwright.devices['iPhone 15'],
+    ...(sites[site].width ? { userAgent: DESKTOP_USER_AGENT } : {}),
     locale: 'fr-FR',
     // Dans l'appli, le style est posé depuis un « monde » isolé, non soumis à la CSP du site.
     bypassCSP: !csp,

@@ -3,7 +3,7 @@ import Foundation
 /// Assemble ce qui est injecté dans les pages. L'équivalent pour les tests sur PC est
 /// tools/filter-tester/lib.mjs.
 struct FilterScripts {
-    /// window.__NOSCROLL__ : interrupteurs, règles d'adresses et CSS.
+    /// window.__NOSCROLL__ : interrupteurs, règles d'adresses, CSS et largeur de page.
     let config: String
     /// Pose le CSS, avant l'affichage de la page.
     let style: String
@@ -18,6 +18,7 @@ struct FilterScripts {
 
     private struct Config: Encodable {
         let home: String
+        let width: Int?
         let hosts: [String]
         let rules: [Site.Rule]
         let filters: [String: Bool]
@@ -28,6 +29,7 @@ struct FilterScripts {
         let site = platform.site
         let config = Config(
             home: site.home.absoluteString,
+            width: site.width,
             hosts: site.hosts,
             rules: site.rules,
             filters: Dictionary(uniqueKeysWithValues: site.filters.map { ($0.id, enabled.contains($0.id)) }),

@@ -52,4 +52,5 @@ jobs:
             -destination 'id=${{ steps.projet.outputs.simulateur }}' \
             -derivedDataPath build-tests -parallel-testing-enabled NO \
             -only-testing:NoScrollTests/LiveSitesTests \
-            CODE_SIGN_IDENTITY=- | tee tests.log | grep -E "error:|^Test (Case|Suite)|Executed|\*\* TEST|skipped"
+            CODE_SIGN_IDENTITY=- | tee tests.log \
+            | grep -E "error:|^Test Case.*(passed|failed|skipped)|Executed|\*\* TEST" | grep -v "error: (null)"

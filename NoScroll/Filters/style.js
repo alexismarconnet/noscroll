@@ -1,5 +1,6 @@
 /*
- * style.js : pose le CSS des filtres le plus tôt possible (avant l'affichage).
+ * style.js : pose le CSS des filtres le plus tôt possible (avant l'affichage), et élargit la page
+ * des sites qui l'exigent (« width » dans sites.json).
  * Tu n'as normalement pas besoin de modifier ce fichier.
  *
  * Le CSS de chaque plateforme est découpé en sections :
@@ -45,4 +46,23 @@
   // Certains sites reconstruisent la page au démarrage : on vérifie que le style est resté.
   document.addEventListener('DOMContentLoaded', insert);
   window.addEventListener('load', insert);
+
+  // Sur un écran étroit (moins de 768 points), Snapchat remplace sa connexion par « Télécharger
+  // Snapchat ». On lui annonce une page plus large, comme « Version pour ordinateur » dans Safari.
+  if (config.width) {
+    const viewport = 'width=' + config.width;
+    const widen = function () {
+      for (const meta of document.querySelectorAll('meta[name="viewport"]')) {
+        if (meta.content !== viewport) meta.content = viewport;
+      }
+    };
+    const watcher = new MutationObserver(widen);
+    watcher.observe(document, { childList: true, subtree: true });
+    // Une fois la page lue, seul l'en-tête compte : inutile de surveiller le reste.
+    document.addEventListener('DOMContentLoaded', function () {
+      widen();
+      watcher.disconnect();
+      watcher.observe(document.head, { childList: true, attributes: true, attributeFilter: ['content'], subtree: true });
+    });
+  }
 })();
