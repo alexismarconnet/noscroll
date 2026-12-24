@@ -8,6 +8,11 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      machine:
+        description: Type de Mac (à changer si GitHub n'en trouve pas de libre)
+        type: choice
+        options: [macos-latest, macos-15]
 
 permissions:
   contents: read
@@ -33,7 +38,7 @@ jobs:
   appli:
     name: Appli
     needs: filtres
-    runs-on: macos-latest
+    runs-on: ${{ inputs.machine || 'macos-latest' }}
     timeout-minutes: 75
     permissions:
       contents: write   # pour créer les Releases
@@ -54,6 +59,19 @@ jobs:
             -skip-testing:NoScrollTests/LiveSitesTests \
             CODE_SIGN_IDENTITY=- | tee tests.log \
             | grep -E "error:|^Test Case.*(passed|failed|skipped)|Executed|\*\* TEST" | grep -v "error: (null)"
+
+      - name: Chercher les plantages et les alertes d'iOS
+        if: always()
+        run: |
+          if ls ~/Library/Logs/DiagnosticReports/NoScroll*; then
+            echo "::error::L'appli a planté pendant les tests"; exit 1
+          fi
+          xcrun simctl spawn ${{ steps.projet.outputs.simulateur }} log show --last 40m --style compact \
+            --predicate 'process == "NoScroll" AND subsystem == "com.apple.runtime-issues"' \
+            | grep "NoScroll\[" | sed -E 's/^.*runtime-issues:/iOS signale /' | sort | uniq -c | tee alertes.log
+          if grep -q "within view updates" alertes.log; then
+            echo "::error::Un écran se modifie pendant qu'il se dessine"; exit 1
+          fi
 
       - name: Garder le détail des tests en échec
         if: failure()
@@ -83,8 +101,8 @@ jobs:
           for f in sites.json style.js common.js {instagram,youtube,snapchat}.{js,css} Assets.car; do
             test -s "$app/$f" || { echo "::error::Fichier absent de l'appli : $f"; exit 1; }
           done
-          # Le réglage réservé aux tests ne doit pas exister dans l'appli distribuée.
-          if grep -q NOSCROLL_TEST_SETTINGS "$app/NoScroll"; then
+          # Le code réservé aux tests (TestMode.swift) ne doit pas exister dans l'appli distribuée.
+          if grep -q NOSCROLL_TEST "$app/NoScroll"; then
             echo "::error::Le code de test est dans l'appli distribuée"; exit 1
           fi
           plutil -p "$app/Info.plist"

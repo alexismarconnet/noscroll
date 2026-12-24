@@ -98,6 +98,8 @@ git commit -am "Met à jour les filtres"
 git push
 ```
 
+**Le run reste bloqué, puis s'arrête sans rien tester ?** GitHub n'avait pas de Mac libre (message « not acquired by Runner »). Ouvre [Build](../../actions/workflows/build.yml), clique sur **Run workflow**, choisis la machine `macos-15`, puis relance.
+
 Pour créer une nouvelle Release téléchargeable (change le numéro à chaque fois) :
 
 ```bash

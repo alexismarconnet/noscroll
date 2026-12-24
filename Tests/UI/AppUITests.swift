@@ -13,8 +13,9 @@ final class AppUITests: XCTestCase {
     }
 
     /// Repart d'une appli neuve avec ces réglages, ou garde les données du lancement précédent.
+    /// Les sites sont remplacés par une page factice (TestMode.swift).
     private func launch(_ settings: [String: Any] = [:], keepingData: Bool = false) throws {
-        app.launchEnvironment = [:]
+        app.launchEnvironment = ["NOSCROLL_TEST_PAGES": "1"]
         if !keepingData {
             let all = settings.merging(["reminder": false]) { value, _ in value }   // pas de demande d'iOS à l'écran
             let json = try JSONSerialization.data(withJSONObject: all)
@@ -27,6 +28,10 @@ final class AppUITests: XCTestCase {
         app.tabBars.buttons[name].tap()
     }
 
+    /// Titre de la page factice : « Accueil 1 » au premier chargement, « Accueil 2 » au suivant...
+    private func page(_ number: Int) -> XCUIElement { app.webViews.staticTexts["Accueil \(number)"] }
+
+    /// `condition` doit rester simple : une recherche qui attend elle-même échouerait à la fin du délai.
     private func waitUntil(_ timeout: TimeInterval, _ message: String, _ condition: @escaping () -> Bool) {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
         XCTAssertEqual(XCTWaiter().wait(for: [expectation], timeout: timeout), .completed, message)
@@ -34,7 +39,11 @@ final class AppUITests: XCTestCase {
 
     private func toggle(_ name: String) -> XCUIElement {
         let element = app.switches[name].firstMatch
-        for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeUp() }
+        var swipes = 0
+        while !(element.exists && element.isHittable), swipes < 8 {
+            app.swipeUp()
+            swipes += 1
+        }
         XCTAssertTrue(element.exists, "interrupteur introuvable : \(name)")
         return element
     }
@@ -96,16 +105,48 @@ final class AppUITests: XCTestCase {
 
     func testDoubleTapOnTheTabReturnsHome() throws {
         try launch(["pause": false])
-        XCTAssertTrue(reload.waitForExistence(timeout: 10))
-        let spinner = app.activityIndicators.firstMatch
-        let loaded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !spinner.exists }, object: nil)
-        try XCTSkipUnless(XCTWaiter().wait(for: [loaded], timeout: 60) == .completed, "la page ne finit pas de charger")
-
+        XCTAssertTrue(page(1).waitForExistence(timeout: 20))
         let tab = app.tabBars.buttons["Instagram"]
         tab.tap()
-        XCTAssertFalse(spinner.waitForExistence(timeout: 2), "une seule touche ne fait rien")
+        XCTAssertFalse(page(2).waitForExistence(timeout: 2), "une seule touche ne fait rien")
         tab.doubleTap()
-        XCTAssertTrue(spinner.waitForExistence(timeout: 5), "deux touches rechargent l'accueil")
+        XCTAssertTrue(page(2).waitForExistence(timeout: 10), "deux touches rechargent l'accueil")
+    }
+
+    func testChangingTabsDoesNotReloadThePage() throws {
+        try launch(["pause": false])
+        XCTAssertTrue(page(1).waitForExistence(timeout: 20))
+        openTab("YouTube")
+        XCTAssertTrue(page(2).waitForExistence(timeout: 20), "YouTube se charge à sa première ouverture")
+        openTab("Instagram")
+        XCTAssertTrue(page(1).waitForExistence(timeout: 5), "la page d'Instagram est restée")
+        XCTAssertFalse(page(3).waitForExistence(timeout: 2), "rien ne s'est rechargé")
+    }
+
+    // MARK: Blocage
+
+    func testReelsAreHiddenAndBlocked() throws {
+        try launch(["pause": false])
+        XCTAssertTrue(page(1).waitForExistence(timeout: 20))
+        XCTAssertFalse(app.webViews.links["Lien Reels"].exists, "les liens vers les Reels sont masqués")
+
+        // Une page entière (bloquée par le Swift), puis un Reel ouvert par le site lui-même (bloqué par le JS).
+        for name in ["Ouvrir la page des Reels", "Ouvrir un Reel sans changer de page"] {
+            app.webViews.buttons[name].tap()
+            let title = app.staticTexts["Reels bloqués 🙂"].firstMatch
+            XCTAssertTrue(title.waitForExistence(timeout: 10), name)
+            app.buttons["Retour"].firstMatch.tap()
+            waitUntil(10, "« Retour » ferme l'écran de blocage : \(name)") { !title.exists }
+            XCTAssertTrue(page(1).exists, "la page d'avant est toujours là : \(name)")
+        }
+    }
+
+    func testTurningTheFilterOffShowsReelsAgain() throws {
+        try launch(["pause": false, "filter.igReels": false])
+        XCTAssertTrue(page(1).waitForExistence(timeout: 20))
+        XCTAssertTrue(app.webViews.links["Lien Reels"].waitForExistence(timeout: 5))
+        app.webViews.buttons["Ouvrir un Reel sans changer de page"].tap()
+        XCTAssertFalse(app.staticTexts["Reels bloqués 🙂"].firstMatch.waitForExistence(timeout: 3))
     }
 
     // MARK: Protections
@@ -138,8 +179,9 @@ final class AppUITests: XCTestCase {
         openTab("Réglages")
         XCTAssertFalse(isOn(toggle("Bloquer les Reels")))
 
-        flip(toggle("Bloquer les Reels"))
-        waitUntil(3, "réactiver est immédiat") { self.isOn(self.toggle("Bloquer les Reels")) }
+        let reelsAgain = toggle("Bloquer les Reels")
+        flip(reelsAgain)
+        waitUntil(5, "réactiver est immédiat") { self.isOn(reelsAgain) }
         XCTAssertFalse(confirm.exists)
     }
 

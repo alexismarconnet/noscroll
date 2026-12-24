@@ -5,10 +5,7 @@ import WebKit
 struct WebView: UIViewRepresentable {
     let controller: WebController
 
-    func makeUIView(context: Context) -> WKWebView {
-        controller.loadHomeIfNeeded()
-        return controller.webView
-    }
+    func makeUIView(context: Context) -> WKWebView { controller.webView }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 }

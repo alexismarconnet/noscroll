@@ -9,6 +9,11 @@ on:
     branches: [main]
     paths: ["NoScroll/Filters/**", "tools/filter-tester/**", "Tests/Simulator/**", ".github/workflows/sites.yml"]
   workflow_dispatch:
+    inputs:
+      machine:
+        description: Type de Mac (à changer si GitHub n'en trouve pas de libre)
+        type: choice
+        options: [macos-latest, macos-15]
 
 permissions:
   contents: read
@@ -39,7 +44,7 @@ jobs:
 
   iphone:
     name: iPhone simulé
-    runs-on: macos-latest
+    runs-on: ${{ inputs.machine || 'macos-latest' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7

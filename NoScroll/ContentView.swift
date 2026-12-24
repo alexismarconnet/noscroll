@@ -118,6 +118,7 @@ struct PlatformView: View {
                 Divider()
                 ZStack {
                     WebView(controller: controller)
+                        .onAppear { controller.loadHomeIfNeeded() }
                     if let title = controller.blockedTitle {
                         MessageScreen(symbol: "hand.raised", title: title,
                                       text: "NoScroll a bloqué cette page. Tu peux changer ça dans Réglages.",

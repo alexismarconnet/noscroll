@@ -123,6 +123,12 @@ final class WebController: NSObject, ObservableObject {
         needsReload = false
         blockedTitle = nil
         errorMessage = nil
+        #if DEBUG
+        if let page = TestMode.page() {
+            webView.loadSimulatedRequest(request, responseHTML: page)
+            return
+        }
+        #endif
         webView.load(request)
     }
 
