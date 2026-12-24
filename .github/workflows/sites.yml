@@ -13,7 +13,7 @@ on:
       machine:
         description: Type de Mac (à changer si GitHub n'en trouve pas de libre)
         type: choice
-        options: [macos-latest, macos-15]
+        options: [macos-latest, macos-15, xcode-27]
 
 permissions:
   contents: read
