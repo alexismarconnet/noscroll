@@ -1,0 +1,58 @@
+{
+  "instagram": {
+    "home": "https://www.instagram.com/",
+    "hosts": ["instagram.com"],
+    "login": [
+      { "host": "facebook.com", "path": "/[^/]*(login|dialog|oauth|oidc|checkpoint|consent|two_step|two_factor|recover|auth|challenge|captcha|cookie)" },
+      { "host": "auth.meta.com" }
+    ],
+    "filters": [
+      { "id": "igReels", "title": "Bloquer les Reels", "on": true },
+      { "id": "igExplore", "title": "Bloquer Explorer", "on": false,
+        "note": "Sur mobile, le bouton Explorer sert aussi à ouvrir la recherche : le bloquer la masque." }
+    ],
+    "rules": [
+      { "filter": "igReels", "pattern": "^/([^/]+/)?reels?(/|$)", "except": "^/stories/", "block": "Reels bloqués 🙂" },
+      { "filter": "igExplore", "pattern": "^/explore(/|$)", "except": "^/explore/search(/|$)", "block": "Explorer bloqué 🙂" }
+    ]
+  },
+  "youtube": {
+    "home": "https://m.youtube.com/",
+    "hosts": ["youtube.com", "youtu.be"],
+    "login": [
+      { "host": "accounts.google.com" },
+      { "host": "accounts.google.fr" },
+      { "host": "accounts.google.be" },
+      { "host": "accounts.google.ch" },
+      { "host": "accounts.google.ca" },
+      { "host": "accounts.google.lu" },
+      { "host": "consent.google.com" },
+      { "host": "gds.google.com" }
+    ],
+    "filters": [
+      { "id": "ytShorts", "title": "Bloquer les Shorts", "on": true,
+        "note": "Un lien vers un Short s'ouvre comme une vidéo normale, sans défilement. Si YouTube le refuse, il est bloqué." },
+      { "id": "ytAppButton", "title": "Masquer le bouton « Ouvrir app »", "on": true },
+      { "id": "ytRelated", "title": "Masquer les suggestions sous les vidéos", "on": false },
+      { "id": "ytHome", "title": "Masquer les recommandations de l'accueil", "on": false }
+    ],
+    "rules": [
+      { "filter": "ytShorts", "pattern": "^/shorts/([A-Za-z0-9_-]+)", "redirect": "/watch?v=$1" },
+      { "filter": "ytShorts", "pattern": "^/shorts/?$", "redirect": "/" },
+      { "filter": "ytShorts", "pattern": "^(/(@[^/]+|(c|channel|user)/[^/]+))/shorts/?$", "redirect": "$1/videos" }
+    ]
+  },
+  "snapchat": {
+    "home": "https://www.snapchat.com/web",
+    "hosts": ["snapchat.com"],
+    "login": [],
+    "filters": [
+      { "id": "snapSpotlight", "title": "Bloquer Spotlight", "on": true },
+      { "id": "snapStories", "title": "Bloquer Stories et Discover", "on": true }
+    ],
+    "rules": [
+      { "filter": "snapSpotlight", "pattern": "^/(web/)?(@[^/]+/)?spotlight(/|$)", "block": "Spotlight bloqué 🙂" },
+      { "filter": "snapStories", "pattern": "^/(web/)?(discover|stories)(/|$)", "block": "Stories et Discover bloqués 🙂" }
+    ]
+  }
+}

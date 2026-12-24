@@ -1,0 +1,53 @@
+/*
+ * YouTube : éléments masqués sans clignotement (site mobile, balises ytm-...).
+ * Une ligne « @filtre nom » ouvre la section d'un interrupteur : ne pas la supprimer.
+ */
+
+/* @filtre ytShorts */
+
+/* Onglet Shorts de la barre du bas */
+ytm-pivot-bar-item-renderer:has(.pivot-shorts),
+
+/* Étagères entières de Shorts */
+ytm-reel-shelf-renderer,
+grid-shelf-view-model:has(a[href*="/shorts/"]),
+ytm-rich-section-renderer:has(a[href*="/shorts/"]),
+
+/* Vignettes de Shorts */
+ytm-shorts-lockup-view-model,
+ytm-shorts-lockup-view-model-v2,
+ytm-reel-item-renderer,
+
+/* Vidéos ordinaires des listes dont le lien mène à un Short */
+ytm-video-with-context-renderer:has(a[href*="/shorts/"]),
+ytm-compact-video-renderer:has(a[href*="/shorts/"]),
+ytm-rich-item-renderer:has(a[href*="/shorts/"]),
+yt-lockup-view-model:has(a[href*="/shorts/"]),
+
+/* Filet de sécurité : tout lien restant vers un Short */
+a[href^="/shorts/"],
+a[href*="youtube.com/shorts/"] {
+  display: none !important;
+}
+
+/* @filtre ytAppButton */
+
+/* Bouton « Ouvrir app » en haut des vidéos */
+a[href^="vnd.youtube:"] {
+  display: none !important;
+}
+
+/* @filtre ytRelated */
+
+/* Liste de suggestions sous une vidéo (les commentaires restent) */
+ytm-item-section-renderer[section-identifier="related-items"] {
+  display: none !important;
+}
+
+/* @filtre ytHome */
+
+/* Recommandations de la page d'accueil uniquement (adresse « / ») */
+html[data-noscroll-path="/"] ytm-rich-grid-renderer,
+html[data-noscroll-path="/"] ytm-browse ytm-section-list-renderer {
+  display: none !important;
+}

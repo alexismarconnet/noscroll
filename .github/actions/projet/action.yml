@@ -1,0 +1,39 @@
+# Étapes communes aux deux workflows : choisir Xcode, générer le projet, trouver un iPhone simulé.
+name: Préparer le projet Xcode
+description: Choisit Xcode, génère NoScroll.xcodeproj et démarre un simulateur
+
+outputs:
+  simulateur:
+    description: Identifiant de l'iPhone simulé
+    value: ${{ steps.iphone.outputs.id }}
+
+runs:
+  using: composite
+  steps:
+    - name: Choisir le Xcode le plus récent
+      shell: bash
+      run: |
+        xcode=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|rc|candidate' | sort -V | tail -1)
+        sudo xcode-select -s "$xcode"
+        xcodebuild -version
+
+    - name: Générer le projet
+      shell: bash
+      run: |
+        brew install xcodegen
+        xcodegen generate
+
+    - name: Démarrer un iPhone simulé
+      id: iphone
+      shell: bash
+      run: |
+        # L'iPhone du système iOS le plus récent installé sur cette machine.
+        id=$(xcrun simctl list devices available -j | jq -r '
+          [.devices | to_entries[] | select(.key | test("iOS-"))
+            | (.key | capture("iOS-(?<v>[0-9-]+)$").v | split("-") | map(tonumber)) as $v
+            | .value[] | select(.name | startswith("iPhone")) | {v: $v, id: .udid}]
+          | sort_by(.v) | last | .id // empty')
+        test -n "$id" || { echo "::error::Aucun iPhone simulé disponible"; xcrun simctl list; exit 1; }
+        xcrun simctl list devices | grep "$id"
+        xcrun simctl bootstatus "$id" -b
+        echo "id=$id" >> "$GITHUB_OUTPUT"

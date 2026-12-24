@@ -1,0 +1,33 @@
+/*
+ * Instagram : éléments masqués sans clignotement.
+ * On vise les liens (href), jamais les classes x1abc... qui changent sans arrêt.
+ * Une ligne « @filtre nom » ouvre la section d'un interrupteur : ne pas la supprimer.
+ */
+
+/* @filtre igReels */
+
+/* Onglet Reels de la navigation, onglet Reels des profils, vignettes de Reels */
+a[href^="/reels/"],
+a[href^="/reel/"],
+a[href^="/"][href*="/reel/"],
+a[href^="/"][href*="/reels/"],
+a[href*="instagram.com/reel/"],
+a[href*="instagram.com/reels/"],
+
+/*
+ * Publications du fil qui sont des Reels : on masque toute la publication.
+ * Seulement sur l'accueil (« / ») : ailleurs, un post ouvert seul laisserait une page blanche.
+ * Un lien /reels/audio/ ne compte pas : une simple photo en musique peut en avoir un.
+ */
+html[data-noscroll-path="/"] article:has(a[href*="/reel/"]),
+html[data-noscroll-path="/"] article:has(a[href*="/reels/"]:not([href*="/reels/audio/"])) {
+  display: none !important;
+}
+
+/* @filtre igExplore */
+
+/* Lien Explorer (attention : c'est aussi l'accès à la recherche sur mobile) */
+a[href="/explore/"],
+a[href^="/explore/?"] {
+  display: none !important;
+}

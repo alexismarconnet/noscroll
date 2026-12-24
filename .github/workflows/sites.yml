@@ -1,0 +1,55 @@
+# Vérifie que les filtres correspondent encore aux vrais sites, une fois par semaine et quand ils changent.
+# Un échec ici veut dire « un site a changé » : il n'empêche pas de fabriquer le .ipa.
+name: Vrais sites
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"   # le lundi matin
+  push:
+    branches: [main]
+    paths: ["NoScroll/Filters/**", "tools/filter-tester/**", "Tests/Simulator/**", ".github/workflows/sites.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pc:
+    name: Moteur de Safari sur PC
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: tools/filter-tester
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - run: npm test -- sites
+      - name: Garder les captures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: captures
+          path: tools/filter-tester/captures
+          if-no-files-found: ignore
+
+  iphone:
+    name: iPhone simulé
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - id: projet
+        uses: ./.github/actions/projet
+      - name: Tester les vrais sites
+        run: |
+          set -o pipefail
+          xcodebuild test -project NoScroll.xcodeproj -scheme NoScroll \
+            -destination 'id=${{ steps.projet.outputs.simulateur }}' \
+            -derivedDataPath build-tests -parallel-testing-enabled NO \
+            -only-testing:NoScrollTests/LiveSitesTests \
+            CODE_SIGN_IDENTITY=- | tee tests.log | grep -E "error:|^Test (Case|Suite)|Executed|\*\* TEST|skipped"

@@ -1,0 +1,30 @@
+/*
+ * Snapchat : éléments masqués sans clignotement.
+ * Une ligne « @filtre nom » ouvre la section d'un interrupteur : ne pas la supprimer.
+ */
+
+/* @filtre snapSpotlight */
+
+a[href*="snapchat.com/spotlight"],
+a[href^="/spotlight"],
+a[href^="/web/spotlight"],
+a[href^="/@"][href*="/spotlight"],
+button[aria-label="Spotlight"],
+[role="tab"][aria-label="Spotlight"] {
+  display: none !important;
+}
+
+/* @filtre snapStories */
+
+a[href*="snapchat.com/discover"],
+a[href*="snapchat.com/stories"],
+a[href^="/discover"],
+a[href^="/stories"],
+a[href^="/web/discover"],
+a[href^="/web/stories"],
+button[aria-label="Stories"],
+button[aria-label="Discover"],
+[role="tab"][aria-label="Stories"],
+[role="tab"][aria-label="Discover"] {
+  display: none !important;
+}

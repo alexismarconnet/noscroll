@@ -1,0 +1,14 @@
+{
+  "name": "noscroll-filter-tester",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Teste les filtres NoScroll sur PC avec Playwright",
+  "scripts": {
+    "setup": "playwright install chromium webkit",
+    "test": "node test.mjs",
+    "snippet": "node snippet.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}

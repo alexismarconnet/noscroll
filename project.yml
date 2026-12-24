@@ -1,0 +1,80 @@
+# Configuration XcodeGen : « xcodegen generate » fabrique NoScroll.xcodeproj à partir de ce fichier.
+name: NoScroll
+
+options:
+  bundleIdPrefix: com.noscroll
+  developmentLanguage: fr
+  deploymentTarget:
+    iOS: "16.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"            # mode de langage Swift 5 (compilateur 5.9 ou plus récent)
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"    # remplacé par le numéro de run dans la CI
+    TARGETED_DEVICE_FAMILY: "1"     # iPhone
+
+targets:
+  NoScroll:
+    type: application
+    platform: iOS
+    sources:
+      - path: NoScroll
+        excludes:
+          - Filters
+      - path: NoScroll/Filters
+        buildPhase: resources       # les .js/.css sont copiés tels quels dans l'appli
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.noscroll.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: NoScroll/Info.plist
+      properties:
+        CFBundleDisplayName: NoScroll    # nom affiché sous l'icône : modifiable ici
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [fr]
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSCameraUsageDescription: "Pour prendre une photo ou une vidéo à envoyer depuis Instagram, YouTube ou Snapchat."
+        NSMicrophoneUsageDescription: "Pour enregistrer le son de tes vidéos et de tes appels."
+        NSPhotoLibraryUsageDescription: "Pour choisir une photo ou une vidéo à envoyer."
+
+  NoScrollTests:                        # logique + vraie WKWebView, dans le simulateur
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests/Unit, Tests/Simulator]
+    dependencies:
+      - target: NoScroll
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
+  NoScrollUITests:                      # l'appli utilisée comme avec le doigt
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests/UI]
+    dependencies:
+      - target: NoScroll
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  NoScroll:
+    build:
+      targets:
+        NoScroll: all
+    test:
+      config: Debug
+      targets: [NoScrollTests, NoScrollUITests]
+      environmentVariables:             # pas de demande de notification pendant les tests
+        NOSCROLL_TEST_SETTINGS: '{"reminder": false}'
+    archive:
+      config: Release

@@ -1,0 +1,19 @@
+# Générés par XcodeGen et Xcode
+*.xcodeproj/
+NoScroll/Info.plist
+build/
+build-tests/
+*.xcresult
+*.log
+Payload/
+*.ipa
+.DS_Store
+
+# Outil de test
+node_modules/
+tools/filter-tester/captures/
+
+# Sessions connectées : NE JAMAIS les publier (elles donnent accès à tes comptes)
+tools/filter-tester/*.json
+!tools/filter-tester/package.json
+!tools/filter-tester/package-lock.json

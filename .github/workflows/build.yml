@@ -1,0 +1,108 @@
+# À chaque envoi : teste les filtres, teste l'appli dans un iPhone simulé, puis fabrique le .ipa.
+# Si un test échoue, il n'y a pas de .ipa.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  filtres:
+    name: Filtres (moteurs de Safari et de Chrome)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: tools/filter-tester
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit chromium
+      - run: npm test -- --browser=webkit
+      - run: npm test -- --browser=chromium
+
+  appli:
+    name: Appli
+    needs: filtres
+    runs-on: macos-latest
+    timeout-minutes: 75
+    permissions:
+      contents: write   # pour créer les Releases
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: projet
+        uses: ./.github/actions/projet
+
+      - name: Tester l'appli dans l'iPhone simulé
+        run: |
+          set -o pipefail
+          # Les vrais sites sont testés à part (sites.yml) : une panne d'Instagram ne doit pas bloquer le .ipa.
+          xcodebuild test -project NoScroll.xcodeproj -scheme NoScroll \
+            -destination 'id=${{ steps.projet.outputs.simulateur }}' \
+            -derivedDataPath build-tests -resultBundlePath tests.xcresult \
+            -parallel-testing-enabled NO \
+            -skip-testing:NoScrollTests/LiveSitesTests \
+            CODE_SIGN_IDENTITY=- | tee tests.log | grep -E "error:|^Test (Case|Suite)|Executed|\*\* TEST|skipped"
+
+      - name: Garder le détail des tests en échec
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tests-en-echec
+          path: |
+            tests.log
+            tests.xcresult
+          if-no-files-found: ignore
+
+      - name: Compiler sans signature
+        run: |
+          set -o pipefail
+          xcodebuild -project NoScroll.xcodeproj -scheme NoScroll -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} build | tee build.log
+          echo "Avertissements Swift :"
+          grep -E '\.swift:[0-9]+:[0-9]+: warning' build.log | sort -u || echo "aucun"
+
+      - name: Fabriquer le .ipa
+        run: |
+          app=build/Build/Products/Release-iphoneos/NoScroll.app
+          # Sans ces fichiers, l'appli s'ouvrirait mais ne filtrerait rien.
+          for f in sites.json style.js common.js {instagram,youtube,snapchat}.{js,css} Assets.car; do
+            test -s "$app/$f" || { echo "::error::Fichier absent de l'appli : $f"; exit 1; }
+          done
+          # Le réglage réservé aux tests ne doit pas exister dans l'appli distribuée.
+          if grep -q NOSCROLL_TEST_SETTINGS "$app/NoScroll"; then
+            echo "::error::Le code de test est dans l'appli distribuée"; exit 1
+          fi
+          plutil -p "$app/Info.plist"
+          mkdir Payload
+          cp -R "$app" Payload/
+          zip -qry NoScroll.ipa Payload
+          ls -lh NoScroll.ipa
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: NoScroll-ipa
+          path: NoScroll.ipa
+          if-no-files-found: error
+
+      - name: Publier la Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" NoScroll.ipa \
+            --title "NoScroll $GITHUB_REF_NAME" \
+            --notes "Télécharge **NoScroll.ipa** ci-dessous, puis installe-le avec Sideloadly (voir le README)."
