@@ -2,6 +2,9 @@ import XCTest
 
 /// L'appli complète, utilisée comme avec le doigt.
 final class AppUITests: XCTestCase {
+    /// L'iPhone simulé de GitHub met parfois plus de 20 s à afficher sa première page.
+    private static let pageDelay: TimeInterval = 60
+
     private var app: XCUIApplication!
     private var pause: XCUIElement { app.staticTexts["Respire un instant"] }
     private var confirm: XCUIElement { app.buttons["Confirmer"] }
@@ -87,7 +90,7 @@ final class AppUITests: XCTestCase {
         try launch(["pause": false])
         XCTAssertTrue(card("youtube").exists)
         open("instagram")
-        XCTAssertTrue(page(1).waitForExistence(timeout: 20))
+        XCTAssertTrue(page(1).waitForExistence(timeout: Self.pageDelay))
 
         XCTAssertEqual(app.tabBars.count, 0, "plus d'onglets")
         XCTAssertFalse(app.buttons["Recharger"].exists, "plus de barre de navigateur")
@@ -100,16 +103,16 @@ final class AppUITests: XCTestCase {
         leave("Instagram")
         XCTAssertFalse(exitButton("Instagram").exists)
         open("youtube")
-        XCTAssertTrue(page(2).waitForExistence(timeout: 20))
+        XCTAssertTrue(page(2).waitForExistence(timeout: Self.pageDelay))
     }
 
     func testSitesAreFoundAsTheyWereLeft() throws {
         try launch(["pause": false])
         open("instagram")
-        XCTAssertTrue(page(1).waitForExistence(timeout: 20))
+        XCTAssertTrue(page(1).waitForExistence(timeout: Self.pageDelay))
         leave("Instagram")
         open("youtube")
-        XCTAssertTrue(page(2).waitForExistence(timeout: 20), "YouTube se charge à sa première ouverture")
+        XCTAssertTrue(page(2).waitForExistence(timeout: Self.pageDelay), "YouTube se charge à sa première ouverture")
         leave("YouTube")
         open("instagram")
         XCTAssertTrue(page(1).waitForExistence(timeout: 10), "la page d'Instagram est restée")
@@ -146,7 +149,7 @@ final class AppUITests: XCTestCase {
         flip(toggle("Afficher Snapchat à l'accueil"))
         closeSettings()
         open("snapchat")
-        XCTAssertTrue(page(1).waitForExistence(timeout: 20))
+        XCTAssertTrue(page(1).waitForExistence(timeout: Self.pageDelay))
         leave("Snap")
     }
 
@@ -195,7 +198,7 @@ final class AppUITests: XCTestCase {
     func testReelsAreHiddenAndBlocked() throws {
         try launch(["pause": false])
         open("instagram")
-        XCTAssertTrue(page(1).waitForExistence(timeout: 20))
+        XCTAssertTrue(page(1).waitForExistence(timeout: Self.pageDelay))
         XCTAssertFalse(app.webViews.links["Lien Reels"].exists, "les liens vers les Reels sont masqués")
 
         // Une page entière (bloquée par le Swift), puis un Reel ouvert par le site lui-même (bloqué par le JS).
@@ -211,7 +214,7 @@ final class AppUITests: XCTestCase {
     func testTurningTheFilterOffShowsReelsAgain() throws {
         try launch(["pause": false, "filter.igReels": false])
         open("instagram")
-        XCTAssertTrue(page(1).waitForExistence(timeout: 20))
+        XCTAssertTrue(page(1).waitForExistence(timeout: Self.pageDelay))
         XCTAssertTrue(app.webViews.links["Lien Reels"].waitForExistence(timeout: 5))
         app.webViews.buttons["Ouvrir un Reel sans changer de page"].tap()
         XCTAssertFalse(blocked.waitForExistence(timeout: 3))
@@ -291,14 +294,14 @@ final class AppUITests: XCTestCase {
     func testLimitReplacesThePageAndBonusWorksOnce() throws {
         try launch(["pause": false, "limit.instagram": 1])
         open("instagram")
-        XCTAssertTrue(page(1).waitForExistence(timeout: 20))
+        XCTAssertTrue(page(1).waitForExistence(timeout: Self.pageDelay))
         let title = app.staticTexts["Limite atteinte"]
         XCTAssertTrue(title.waitForExistence(timeout: 100), "limite d'une minute")
         XCTAssertFalse(page(1).exists, "la page n'est plus accessible")
 
         app.buttons["Revenir à l'accueil"].tap()
         open("youtube")
-        XCTAssertTrue(page(2).waitForExistence(timeout: 20), "YouTube n'est pas concerné")
+        XCTAssertTrue(page(2).waitForExistence(timeout: Self.pageDelay), "YouTube n'est pas concerné")
         leave("YouTube")
 
         open("instagram")

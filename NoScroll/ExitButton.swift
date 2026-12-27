@@ -35,7 +35,7 @@ struct ExitButton: View {
             .contentShape(.contextMenuPreview, Circle())
             .contextMenu {
                 Button(action: onReload) { Label("Recharger la page", systemImage: "arrow.clockwise") }
-                Button(action: onSiteHome) { Label("Début de \(platform.title)", systemImage: "house") }
+                Button(action: onSiteHome) { Label("Accueil du site", systemImage: "house") }
             }
             .accessibilityLabel("Quitter \(platform.title)")
             .opacity(isFaded ? 0.4 : 1)
