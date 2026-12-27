@@ -33,7 +33,7 @@ struct FilterScripts {
             hosts: site.hosts,
             rules: site.rules,
             filters: Dictionary(uniqueKeysWithValues: site.filters.map { ($0.id, enabled.contains($0.id)) }),
-            css: Resources.text(platform.rawValue + ".css"))
+            css: Resources.text("app.css") + Resources.text(platform.rawValue + ".css"))
         guard let data = try? JSONEncoder().encode(config) else { fatalError("Config des filtres illisible") }
         return String(decoding: data, as: UTF8.self)
     }

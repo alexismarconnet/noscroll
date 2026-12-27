@@ -1,6 +1,6 @@
 import Foundation
 
-/// Une plateforme = un onglet. Les adresses et les règles de blocage sont dans Filters/sites.json.
+/// Une plateforme = une carte de l'accueil. Les adresses et les règles de blocage sont dans Filters/sites.json.
 enum Platform: String, CaseIterable, Identifiable {
     case instagram, youtube, snapchat
 

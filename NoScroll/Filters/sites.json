@@ -8,6 +8,7 @@
     ],
     "filters": [
       { "id": "igReels", "title": "Bloquer les Reels", "on": true },
+      { "id": "igAppButton", "title": "Masquer le bouton « Ouvrir Instagram »", "on": true },
       { "id": "igExplore", "title": "Bloquer Explorer", "on": false,
         "note": "Sur mobile, le bouton Explorer sert aussi à ouvrir la recherche : le bloquer la masque." }
     ],

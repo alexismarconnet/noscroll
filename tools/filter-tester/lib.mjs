@@ -9,6 +9,7 @@ const root = join(here, '..', '..');
 export const read = (name) => readFileSync(join(root, 'NoScroll', 'Filters', name), 'utf8');
 
 export const sites = JSON.parse(read('sites.json'));
+export const feedPage = readFileSync(join(root, 'Tests', 'feed.html'), 'utf8');
 export const cases = JSON.parse(readFileSync(join(root, 'Tests', 'cases.json'), 'utf8'));
 
 export function config(name, { on = [], off = [] } = {}) {
@@ -16,7 +17,7 @@ export function config(name, { on = [], off = [] } = {}) {
   const filters = Object.fromEntries(site.filters.map(({ id, on: byDefault }) => [
     id, (byDefault || on.includes(id)) && !off.includes(id),
   ]));
-  return { home: site.home, width: site.width, hosts: site.hosts, rules: site.rules, filters, css: read(`${name}.css`) };
+  return { home: site.home, width: site.width, hosts: site.hosts, rules: site.rules, filters, css: read('app.css') + read(`${name}.css`) };
 }
 
 export function scripts(name, changes) {

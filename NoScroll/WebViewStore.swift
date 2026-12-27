@@ -2,7 +2,7 @@ import Combine
 import Foundation
 import WebKit
 
-/// Garde une page web en vie par onglet : changer d'onglet ne recharge rien.
+/// Garde une page web en vie par site : on la retrouve où on l'avait laissée.
 @MainActor
 final class WebViewStore: ObservableObject {
     private var controllers: [Platform: WebController] = [:]
@@ -19,7 +19,7 @@ final class WebViewStore: ObservableObject {
         for (platform, controller) in controllers { controller.isActive = platform == active }
     }
 
-    /// Après un changement de réglage. La page se recharge quand on revient sur son onglet.
+    /// Après un changement de réglage. La page se recharge quand on rouvre le site.
     func settingsChanged(for platform: Platform) {
         controllers[platform]?.settingsChanged()
     }

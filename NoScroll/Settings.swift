@@ -5,6 +5,8 @@ enum SettingKey {
     static let showSnap = "showSnap"
     static let pause = "pause"
     static let reminder = "reminder"
+    static let exitButtonOnRight = "exitButton.right"
+    static let exitButtonHeight = "exitButton.height"
     static func filter(_ id: String) -> String { "filter." + id }
     /// Limite quotidienne en minutes, 0 = aucune.
     static func limit(_ platform: Platform) -> String { "limit." + platform.rawValue }

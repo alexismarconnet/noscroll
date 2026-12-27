@@ -1,29 +1,48 @@
 import SwiftUI
 
-/// Écran plein : une icône, un titre, une phrase, un bouton facultatif.
+/// Écran plein : une icône, un titre, une phrase, un bouton, et un second plus discret.
 struct MessageScreen: View {
     let symbol: String
     let title: String
     let text: String
-    var button: String?
+    let button: String
     let action: () -> Void
+    var secondButton: String?
+    var secondAction: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 14) {
             Image(systemName: symbol).font(.system(size: 44)).foregroundColor(.accentColor)
             Text(title).font(.title2.bold())
             Text(text).foregroundColor(.secondary)
-            if let button {
-                Button(button, action: action)
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .padding(.top, 6)
+            Button(button, action: action)
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .padding(.top, 6)
+            if let secondButton {
+                Button(secondButton, action: secondAction)
             }
         }
         .multilineTextAlignment(.center)
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(.systemBackground))
+    }
+}
+
+/// Pendant que le site s'ouvre : son icône, plutôt qu'une page blanche.
+struct LoadingScreen: View {
+    let platform: Platform
+
+    var body: some View {
+        VStack(spacing: 22) {
+            PlatformIcon(platform: platform, size: 76)
+            ProgressView()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.systemBackground))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Ouverture de \(platform.title)")
     }
 }
 

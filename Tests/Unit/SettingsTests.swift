@@ -26,7 +26,7 @@ final class SettingsTests: XCTestCase {
     func testSwitchesAreTakenIntoAccount() {
         defaults.set(false, forKey: SettingKey.filter("igReels"))
         defaults.set(true, forKey: SettingKey.filter("igExplore"))
-        XCTAssertEqual(defaults.enabledFilters(for: .instagram), ["igExplore"])
+        XCTAssertEqual(defaults.enabledFilters(for: .instagram), ["igAppButton", "igExplore"])
         XCTAssertEqual(defaults.enabledFilters(for: .youtube), ["ytShorts", "ytAppButton"])
     }
 

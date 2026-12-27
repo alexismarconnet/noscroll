@@ -104,8 +104,11 @@ export async function open(site, { filtered = true, on, off, pages, delay, csp }
 }
 export const done = (page) => page.context().close();
 
-export const visible = (page, selector) => page.evaluate(
-  (s) => [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length > 0).length, selector);
+// Un élément de hauteur nulle ou caché ne compte pas : c'est ainsi que les Reels du fil disparaissent.
+export const visible = (page, selector) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => {
+  const box = e.getBoundingClientRect();
+  return box.width > 0 && box.height > 0 && getComputedStyle(e).visibility === 'visible';
+}).length, selector);
 export const total = (page, selector) => page.evaluate((s) => document.querySelectorAll(s).length, selector);
 export const path = (page) => new URL(page.url()).pathname;
 export const push = (page, address) => page.evaluate((a) => { history.pushState({}, '', a); }, address);

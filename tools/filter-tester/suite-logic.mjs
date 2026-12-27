@@ -1,5 +1,5 @@
 // Tests sans réseau : cohérence des fichiers, table d'adresses, comportement sur pages factices.
-import { cases, config, read, sites } from './lib.mjs';
+import { cases, config, feedPage, read, sites } from './lib.mjs';
 import { check, done, eventually, open, path, push, stays, total, visible } from './harness.mjs';
 
 const SCREEN = '#noscroll-screen';
@@ -10,7 +10,7 @@ export async function testFiles() {
   for (const [name, site] of Object.entries(sites)) {
     const ids = new Set(site.filters.map((f) => f.id));
     const inCSS = [...read(`${name}.css`).matchAll(/\/\*\s*@filtre\s+(\w+)\s*\*\//g)].map((m) => m[1]);
-    const inJS = [...read(`${name}.js`).matchAll(/^\s{4}filter: '(\w+)'/gm)].map((m) => m[1]);
+    const inJS = [...read(`${name}.js`).matchAll(/(?:^\s{4}filter: |NS\.onChange\()'(\w+)'/gm)].map((m) => m[1]);
     const inRules = site.rules.map((r) => r.filter);
     const used = [...inCSS, ...inJS, ...inRules];
     check(`${name} : chaque filtre utilisé existe dans sites.json`,
@@ -52,7 +52,9 @@ const instagram = (where) => `
   <article id="photo"><a href="/marie/">marie</a><a href="/p/AAA/">photo</a></article>
   <article id="music"><a href="/marie/">marie</a><a href="/p/MMM/">photo</a><a id="audio" href="/reels/audio/9/">♫ titre</a></article>
   <article id="reel"><a href="/paul/">paul</a><a href="/paul/reel/BBB/">vidéo</a><video id="video"></video></article>
-  <script>window.reelSeenWhileLoading = document.getElementById('reel').getClientRects().length > 0;</script>
+  <script>window.reelSeenWhileLoading = document.getElementById('reel').getBoundingClientRect().height > 0;</script>
+  <button id="open-app">Ouvrir Instagram</button><a id="store" href="https://apps.apple.com/app/instagram/id1">App Store</a>
+  <button id="login">Se connecter</button><input id="field"><div id="editor" contenteditable><p>message</p></div>
   <p id="where">${where}</p>`;
 
 export async function testInstagramPages() {
@@ -67,6 +69,14 @@ export async function testInstagramPages() {
   check('publication Reel masquée en entier dans le fil', (await visible(page, '#reel')) === 0);
   check('photo, photo en musique, accueil et Explorer visibles',
     (await visible(page, '#photo, #music, #home, #nav-explore')) === 4);
+  check('bouton « Ouvrir Instagram » et App Store masqués, « Se connecter » visible',
+    await eventually(async () => (await visible(page, '#open-app, #store')) === 0 && (await visible(page, '#login')) === 1));
+  const selectable = (selector) => page.evaluate((s) => {
+    const style = getComputedStyle(document.querySelector(s));
+    return (style.webkitUserSelect || style.userSelect) !== 'none';
+  }, selector);
+  check('comme dans une appli : texte non sélectionnable, sauf là où on écrit',
+    !(await selectable('#where')) && !(await selectable('#photo')) && (await selectable('#field')) && (await selectable('#editor p')));
   await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<article id="late"><a href="/reel/DDD/">vidéo</a></article>'));
   check('Reel ajouté pendant le défilement masqué aussitôt', (await visible(page, '#late')) === 0);
 
@@ -157,6 +167,11 @@ export async function testInstagramPages() {
     }, SCREEN)));
   await done(page);
 
+  page = await open('instagram', { pages: instagram, off: ['igAppButton'] });
+  await page.goto(home);
+  check('interrupteur « Ouvrir Instagram » coupé : le bouton revient', await stays(async () => (await visible(page, '#open-app, #store')) === 2, 500));
+  await done(page);
+
   page = await open('instagram', { pages: instagram, off: ['igReels'] });
   await page.goto(home);
   await push(page, '/reels/');
@@ -171,6 +186,59 @@ export async function testInstagramPages() {
   check('interrupteur Explorer : page bloquée', await eventually(async () => (await visible(page, SCREEN)) === 1));
   await page.goto(`${home}explore/search/`);
   check('interrupteur Explorer : la recherche reste permise', await stays(async () => (await visible(page, SCREEN)) === 0));
+  await done(page);
+}
+
+// --------------------------------------------------------------- Fil Instagram, défilement rapide
+export async function testInstagramFeed() {
+  const home = 'https://www.instagram.com/';
+  const onScreen = (page, kind) => page.evaluate((k) => [...document.querySelectorAll(`article[data-kind="${k}"]`)].filter((a) => {
+    const box = a.getBoundingClientRect();
+    return box.height > 0 && getComputedStyle(a).visibility === 'visible' && box.bottom > 0 && box.top < innerHeight;
+  }).map((a) => Number(a.dataset.index)), kind);
+  const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+  for (const wrapped of [false, true]) {
+    console.log(`\nFil Instagram (liste factice, publications ${wrapped ? 'emballées' : 'directes'})`);
+    const page = await open('instagram', { pages: () => `<script>window.FEED = { wrapped: ${wrapped} };</script>${feedPage}` });
+    await page.goto(home);
+    let stops = 0;
+    let empty = 0;
+    let reels = 0;
+    for (let i = 1; i <= 60; i += 1) {
+      await page.evaluate(() => { scrollBy(0, 1800); });
+      await wait(40);
+      reels += (await onScreen(page, 'reel')).length;
+      if (i % 6 === 0) {
+        stops += 1;
+        if (!(await eventually(async () => (await onScreen(page, 'photo')).length > 0, 2500))) empty += 1;
+      }
+    }
+    check('défilement rapide : le fil ne se vide jamais', empty === 0, `${empty} écrans vides sur ${stops} arrêts`);
+    check('défilement rapide : aucun Reel n’apparaît', reels === 0, reels);
+
+    // On remonte tout, puis on descend doucement : chaque photo doit passer à l'écran, dans l'ordre.
+    await page.evaluate(() => { scrollTo(0, 0); });
+    await wait(300);
+    const seen = new Set();
+    for (let i = 0; i < 70; i += 1) {
+      for (const index of await onScreen(page, 'photo')) seen.add(index);
+      await page.evaluate(() => { scrollBy(0, 250); });
+      await wait(25);
+    }
+    const photos = await page.evaluate(() => [...document.querySelectorAll('article[data-kind="photo"]')].map((a) => Number(a.dataset.index)));
+    const missed = photos.filter((index) => index < Math.max(...seen) && !seen.has(index));
+    check('défilement lent : aucune photo n’est sautée', seen.size > 10 && missed.length === 0, `${seen.size} photos vues, ${missed.length} sautées`);
+    await done(page);
+  }
+
+  // Trois fournées de Reels de suite : sans aide, le fil s'arrêterait là, sans rien à l'écran.
+  const page = await open('instagram', { pages: () => feedPage });
+  await page.goto(home);
+  const last = () => page.evaluate(() => Math.max(...[...document.querySelectorAll('article[data-kind="photo"]')].map((a) => Number(a.dataset.index))));
+  await eventually(async () => { await page.evaluate(() => { scrollTo(0, document.documentElement.scrollHeight); }); return (await last()) >= 30; }, 8000);
+  await page.evaluate(() => { scrollTo(0, document.documentElement.scrollHeight); });
+  check('fournées de Reels seulement : la suite se charge toute seule', await eventually(async () => (await last()) >= 72, 8000), await last());
   await done(page);
 }
 
@@ -240,7 +308,7 @@ export async function testYouTubePages() {
     if (where.startsWith('/shorts/')) return `${youtube(where)}<script>setTimeout(() => history.replaceState({}, '', location.pathname + '?ra=m'), 400);</script>`;
     if (where !== '/watch' || !refuses) return youtube(where);
     watchPages += 1;
-    return '<script>window.NoScroll = { addHideRule() {}, start() {} }; location.replace("/shorts/aB3_-x");</script>';
+    return '<script>window.NoScroll = { addHideRule() {}, onChange() {}, start() {} }; location.replace("/shorts/aB3_-x");</script>';
   } });
   await page.goto(home);
   await push(page, '/shorts/aB3_-x').catch(() => {});

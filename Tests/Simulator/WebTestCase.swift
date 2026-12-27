@@ -58,8 +58,10 @@ class WebTestCase: XCTestCase {
         }
     }
 
+    /// Un élément de hauteur nulle ou caché ne compte pas : c'est ainsi que les Reels du fil disparaissent.
     func visible(_ selector: String, in controller: WebController) async -> Int {
-        await js("[...document.querySelectorAll('\(selector)')].filter(e => e.getClientRects().length > 0).length", in: controller) as? Int ?? -1
+        let isVisible = "e.getBoundingClientRect().height > 0 && getComputedStyle(e).visibility === 'visible'"
+        return await js("[...document.querySelectorAll('\(selector)')].filter(e => \(isVisible)).length", in: controller) as? Int ?? -1
     }
 
     func total(_ selector: String, in controller: WebController) async -> Int {

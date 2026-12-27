@@ -3,15 +3,16 @@ import UIKit
 import WebKit
 
 /// Pilote une WKWebView : filtres, navigation, blocages. Il joue le rôle du « Coordinator » de
-/// SwiftUI, mais vit dans le WebViewStore pour survivre aux changements d'onglet.
+/// SwiftUI, mais vit dans le WebViewStore pour survivre aux retours à l'accueil.
 @MainActor
 final class WebController: NSObject, ObservableObject {
     let platform: Platform
     let webView: WKWebView
 
-    @Published private(set) var canGoBack = false
-    @Published private(set) var canGoForward = false
-    @Published private(set) var isLoading = false
+    /// Faux tant que la première page n'a rien à montrer : un écran de chargement la remplace.
+    @Published private(set) var isReady = false
+    /// Couleur de fond du site, pour prolonger la page derrière l'heure.
+    @Published private(set) var pageColor: UIColor?
     /// Titre de l'écran de blocage, quand une page entière a été refusée.
     @Published private(set) var blockedTitle: String?
     @Published private(set) var errorMessage: String?
@@ -45,22 +46,22 @@ final class WebController: NSObject, ObservableObject {
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.preferences.isElementFullscreenEnabled = true
         configuration.defaultWebpagePreferences.preferredContentMode = platform.wantsDesktopPage ? .desktop : .mobile
-        configuration.ignoresViewportScaleLimits = true
+        // Pas de zoom par accident, sauf sur les pages d'ordinateur, trop petites sans lui.
+        configuration.ignoresViewportScaleLimits = platform.wantsDesktopPage
         webView = WKWebView(frame: .zero, configuration: configuration)
 
         super.init()
 
         webView.customUserAgent = platform.userAgent
         webView.allowsBackForwardNavigationGestures = true
+        webView.allowsLinkPreview = false
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.setAllMediaPlaybackSuspended(true, completionHandler: nil)
         refreshControl.addTarget(self, action: #selector(pulledToRefresh), for: .valueChanged)
         webView.scrollView.refreshControl = refreshControl
 
-        webView.publisher(for: \.canGoBack).assign(to: &$canGoBack)
-        webView.publisher(for: \.canGoForward).assign(to: &$canGoForward)
-        webView.publisher(for: \.isLoading).assign(to: &$isLoading)
+        webView.publisher(for: \.underPageBackgroundColor).assign(to: &$pageColor)
 
         installScripts()
     }
@@ -79,21 +80,8 @@ final class WebController: NSObject, ObservableObject {
         load(URLRequest(url: platform.site.home))
     }
 
-    /// Une page bloquée n'a jamais été ouverte : la page d'avant est encore là, sous l'écran de blocage.
-    func goBack() {
-        if blockedTitle != nil {
-            dismissBlock()
-        } else {
-            webView.goBack()
-        }
-    }
-
-    func goForward() {
-        blockedTitle = nil
-        webView.goForward()
-    }
-
-    /// Sans page d'avant, ou si elle est elle-même interdite, on repart de l'accueil.
+    /// Une page bloquée n'a jamais été ouverte : celle d'avant est encore là, sous l'écran de blocage.
+    /// Sans page d'avant, ou si elle est elle-même interdite, on repart de l'accueil du site.
     func dismissBlock() {
         blockedTitle = nil
         guard let url = webView.url, platform.site.verdict(for: url, enabled: enabledFilters) == .allow else {
@@ -112,7 +100,7 @@ final class WebController: NSObject, ObservableObject {
         }
     }
 
-    /// Les nouveaux filtres servent dès le prochain chargement, lancé au retour sur l'onglet.
+    /// Les nouveaux filtres servent dès le prochain chargement, lancé quand on rouvre le site.
     func settingsChanged() {
         installScripts()
         needsReload = hasLoaded
@@ -146,13 +134,25 @@ final class WebController: NSObject, ObservableObject {
             source: scripts.logic, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .page))
     }
 
+    /// Laisse à la page le temps de dessiner ses premiers éléments, sans attendre la fin du chargement.
+    private func showPageSoon() {
+        guard !isReady else { return }
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            self?.isReady = true
+        }
+    }
+
     @objc private func pulledToRefresh() {
         reload()
     }
 
     private func loadEnded(with error: Error? = nil) {
         refreshControl.endRefreshing()
-        guard let error = error as NSError? else { return }
+        guard let error = error as NSError? else {
+            isReady = true
+            return
+        }
         // Annulations normales : nouvelle page demandée entre-temps, ou blocage par NoScroll.
         let cancelled = error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled
         let stoppedByWebKit = error.domain == "WebKitErrorDomain"
@@ -201,6 +201,7 @@ extension WebController: WKNavigationDelegate {
         blockedTitle = nil
         errorMessage = nil
         redirects.reset()
+        showPageSoon()
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -217,6 +218,7 @@ extension WebController: WKNavigationDelegate {
 
     /// iOS a fermé la page pour libérer de la mémoire : on la recharge, mais seulement une fois visible.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        isReady = false
         if isActive {
             reload()
         } else {

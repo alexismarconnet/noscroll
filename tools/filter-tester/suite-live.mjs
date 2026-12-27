@@ -100,6 +100,9 @@ export async function testInstagram() {
   await shot(page, 'instagram-apres');
   check('les filtres sont chargés', await page.evaluate(() => Boolean(window.NoScroll && document.getElementById('noscroll-style'))));
   check('aucun lien Reels visible', (await visible(page, REEL_LINKS)) === 0, `${await total(page, REEL_LINKS)} masqués`);
+  const openApp = page.getByText('Ouvrir Instagram', { exact: true });
+  if (await openApp.count()) check('bouton « Ouvrir Instagram » masqué', !(await openApp.first().isVisible()));
+  else skip('bouton « Ouvrir Instagram »', 'le site ne l’a pas proposé');
   if (storageState) {
     check('le fil montre encore des publications', (await visible(page, 'article')) > 0);
   } else {

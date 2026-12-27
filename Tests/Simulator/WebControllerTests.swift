@@ -40,14 +40,13 @@ final class WebControllerTests: WebTestCase {
         await js("history.pushState({}, '', '/reel/B/'); 1", in: controller)
         let blocked = await eventually { await self.visible("#noscroll-screen", in: controller) == 1 }
         XCTAssertTrue(blocked)
-        controller.goBack()
+        controller.webView.goBack()
         let back = await eventually { await self.visible("#noscroll-screen", in: controller) == 0 }
         XCTAssertTrue(back)
         XCTAssertEqual(controller.webView.url?.absoluteString, home)
     }
 
-    /// Défaut n° 3 de l'audit : l'écran de blocage restait affiché après la flèche « précédent ».
-    func testBackArrowClosesTheBlockScreen() async throws {
+    func testLeavingTheBlockScreenShowsThePreviousPage() async throws {
         let controller = try makeController(.instagram)
         try await show(feed, at: home, in: controller)
         await js("location.href = '/reels/'; 1", in: controller)
@@ -55,7 +54,7 @@ final class WebControllerTests: WebTestCase {
         XCTAssertTrue(blocked)
         XCTAssertEqual(controller.blockedTitle, "Reels bloqués 🙂")
 
-        controller.goBack()
+        controller.dismissBlock()
         XCTAssertNil(controller.blockedTitle)
         XCTAssertEqual(controller.webView.url?.absoluteString, home)
         let shown = await visible("#photo", in: controller)
@@ -72,17 +71,17 @@ final class WebControllerTests: WebTestCase {
         XCTAssertNil(controller.blockedTitle)
     }
 
-    func testBackArrowGoesToThePreviousPage() async throws {
+    /// Il n'y a plus de flèches : on revient en glissant depuis le bord gauche.
+    func testSwipingBackGoesToThePreviousPage() async throws {
         let controller = try makeController(.instagram)
         try await show(feed, at: home, in: controller)
         await js("history.pushState({}, '', '/marie/'); 1", in: controller)
-        let ready = await eventually { controller.canGoBack }
+        XCTAssertTrue(controller.webView.allowsBackForwardNavigationGestures)
+        let ready = await eventually { controller.webView.canGoBack }
         XCTAssertTrue(ready)
-        controller.goBack()
+        controller.webView.goBack()
         let back = await eventually { controller.webView.url?.absoluteString == self.home }
         XCTAssertTrue(back)
-        let forward = await eventually { controller.canGoForward }
-        XCTAssertTrue(forward)
     }
 
     /// Le site a changé d'adresse sans prévenir les filtres, puis une page entière a été bloquée :
@@ -95,7 +94,7 @@ final class WebControllerTests: WebTestCase {
         let blocked = await eventually { controller.blockedTitle != nil }
         XCTAssertTrue(blocked)
         XCTAssertEqual(controller.webView.url?.path, "/reels")
-        controller.goBack()
+        controller.dismissBlock()
         XCTAssertNil(controller.blockedTitle)
         XCTAssertEqual(controller.webView.url?.absoluteString, home)
     }
@@ -154,7 +153,7 @@ final class WebControllerTests: WebTestCase {
     }
 
     /// Défaut n° 7 de l'audit : chaque interrupteur rechargeait la page aussitôt.
-    func testSettingsApplyOnReturnToTheTab() async throws {
+    func testSettingsApplyWhenTheSiteIsOpenedAgain() async throws {
         let controller = try makeController(.instagram)
         controller.loadHomeIfNeeded()   // comme dans l'appli
         try await show(feed, at: home, in: controller)
@@ -162,7 +161,7 @@ final class WebControllerTests: WebTestCase {
         let watcher = controller.webView.publisher(for: \.isLoading).dropFirst().filter { $0 }.sink { _ in loads += 1 }
         defer { watcher.cancel() }
 
-        controller.isActive = false   // onglet Réglages ouvert
+        controller.isActive = false   // retour à l'accueil, puis Réglages
         defaults.set(true, forKey: SettingKey.filter("igExplore"))
         controller.settingsChanged()
         defaults.set(false, forKey: SettingKey.filter("igReels"))
@@ -192,7 +191,7 @@ final class WebControllerTests: WebTestCase {
         XCTAssertEqual(samePage, true, "la même page est toujours là")
     }
 
-    func testEachTabKeepsItsOwnPage() {
+    func testEachSiteKeepsItsOwnPage() {
         let store = WebViewStore()
         let instagram = store.controller(for: .instagram)
         let youtube = store.controller(for: .youtube)
@@ -205,6 +204,54 @@ final class WebControllerTests: WebTestCase {
         XCTAssertTrue(!instagram.isActive && youtube.isActive)
         store.setActive(nil)
         XCTAssertTrue(!instagram.isActive && !youtube.isActive)
+    }
+
+    /// Le fil se vidait quand on défilait vite. Même faux fil que les tests sur PC.
+    func testFastScrollingNeverEmptiesTheInstagramFeed() async throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("feed.html")
+        let controller = try makeController(.instagram)
+        try await show(String(contentsOf: file, encoding: .utf8), at: home, in: controller)
+        func onScreen(_ kind: String) async -> Int {
+            let code = "[...document.querySelectorAll('article[data-kind=\(kind)]')].filter(a => { const b = a.getBoundingClientRect();"
+                + " return b.height > 0 && getComputedStyle(a).visibility === 'visible' && b.bottom > 0 && b.top < innerHeight }).length"
+            return await js(code, in: controller) as? Int ?? -1
+        }
+        for step in 1...48 {
+            await js("scrollBy(0, 1800); 1", in: controller)
+            await wait(seconds: 0.04)
+            let reels = await onScreen("reel")
+            XCTAssertEqual(reels, 0)
+            guard step % 6 == 0 else { continue }
+            let filled = await eventually(timeout: 4) { await onScreen("photo") > 0 }
+            XCTAssertTrue(filled, "écran vide après \(step) défilements rapides")
+        }
+    }
+
+    func testPagesBehaveLikeAnApp() async throws {
+        for platform in Platform.allCases {
+            let controller = try makeController(platform)
+            try await show("<p>texte</p><input id=\"field\">", at: platform.site.home.absoluteString, in: controller)
+            let text = await js("getComputedStyle(document.querySelector('p')).webkitUserSelect", in: controller) as? String
+            let field = await js("getComputedStyle(document.getElementById('field')).webkitUserSelect", in: controller) as? String
+            XCTAssertEqual(text, "none", "pas de texte sélectionné par accident")
+            XCTAssertEqual(field, "text", "on peut écrire")
+            XCTAssertFalse(controller.webView.allowsLinkPreview)
+            XCTAssertEqual(controller.webView.configuration.ignoresViewportScaleLimits, platform == .snapchat, "zoom")
+        }
+    }
+
+    func testLoadingScreenGivesWayToThePage() async throws {
+        let controller = try makeController(.instagram)
+        XCTAssertFalse(controller.isReady)
+        try await show("<style>body { background: rgb(12, 16, 20) }</style><p>x</p>", at: home, in: controller)
+        let ready = await eventually { controller.isReady }
+        XCTAssertTrue(ready)
+        let colored = await eventually {
+            var red: CGFloat = 1
+            controller.pageColor?.getRed(&red, green: nil, blue: nil, alpha: nil)
+            return red < 0.1
+        }
+        XCTAssertTrue(colored, "la couleur du site est connue : \(String(describing: controller.pageColor))")
     }
 
     /// Sous 768 points de large, Snapchat cache sa connexion et propose de télécharger son appli.

@@ -1,0 +1,25 @@
+/*
+ * app.css : toujours actif, sur tous les sites. La page se comporte comme une appli, pas comme
+ * un navigateur.
+ */
+
+/* Pas de texte sélectionné ni de menu « Copier / Partager » en gardant le doigt appuyé */
+html {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+
+/* Sauf là où on écrit */
+input,
+textarea,
+[contenteditable],
+[contenteditable] * {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+}
+
+/* Pas de rectangle gris sur ce qu'on touche */
+* {
+  -webkit-tap-highlight-color: transparent !important;
+}

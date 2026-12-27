@@ -20,7 +20,7 @@ final class PauseGateTests: XCTestCase {
         XCTAssertNil(gate.pausing)
     }
 
-    func testComingBackToATabDoesNotPauseAgain() {
+    func testComingBackToASiteDoesNotPauseAgain() {
         var gate = openedGate()
         gate.close()
         gate.open(.instagram, enabled: true)
@@ -33,7 +33,7 @@ final class PauseGateTests: XCTestCase {
         XCTAssertEqual(gate.pausing, .youtube)
     }
 
-    /// Changer d'onglet pendant la pause ne permet pas de l'éviter.
+    /// Revenir à l'accueil pendant la pause ne permet pas de l'éviter.
     func testLeavingDuringThePauseDoesNotSkipIt() {
         var gate = PauseGate()
         gate.open(.instagram, enabled: true)

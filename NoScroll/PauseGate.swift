@@ -15,7 +15,7 @@ struct PauseGate {
         pausing = enabled && !alreadyOpened.contains(platform) ? platform : nil
     }
 
-    /// Passage à un écran sans pause (Réglages).
+    /// Retour à l'accueil.
     mutating func close() {
         pausing = nil
     }

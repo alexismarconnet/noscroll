@@ -5,7 +5,8 @@
  *
  * Le CSS de chaque plateforme est découpé en sections :
  *     un commentaire « @filtre ytShorts », puis les règles CSS de ce filtre.
- * On ne garde que les sections dont l'interrupteur est activé.
+ * On ne garde que les sections dont l'interrupteur est activé. Ce qui précède la première section
+ * (app.css) est toujours actif.
  */
 (function () {
   'use strict';
@@ -17,7 +18,7 @@
   function activeCSS() {
     const parts = config.css.split(/\/\*\s*@filtre\s+(\w+)\s*\*\//);
     // parts = [avant, nom1, css1, nom2, css2, ...]
-    let css = '[data-noscroll-hidden]{display:none!important}\n';
+    let css = '[data-noscroll-hidden]{display:none!important}\n' + parts[0];
     for (let i = 1; i < parts.length; i += 2) {
       if (config.filters[parts[i]]) css += parts[i + 1];
     }

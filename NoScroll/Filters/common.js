@@ -5,6 +5,7 @@
  * Il fournit window.NoScroll :
  *   addHideRule(...)   masquer des éléments que le CSS seul ne sait pas trouver
  *   withText(...)      trouver des éléments par leur texte exact
+ *   onChange(...)      être prévenu quand la page a changé
  *   showScreen(...)    afficher un écran par-dessus la page
  *   hideScreen()       le retirer
  *   start()            tout lancer
@@ -27,6 +28,7 @@
   const config = window.__NOSCROLL__;
   if (!config) return;
   const hideRules = [];
+  const changeListeners = [];
   let lastHref = null;
   let blocked = false;
   let redirecting = false;
@@ -59,6 +61,12 @@
     for (const el of wanted) {
       if (!el.hasAttribute(HIDDEN_ATTR)) el.setAttribute(HIDDEN_ATTR, '');
     }
+    for (const listener of changeListeners) if (isOn(listener.filter)) listener.run();
+  }
+
+  // run() est appelée après chaque changement de la page, si le filtre est activé.
+  function onChange(filter, run) {
+    changeListeners.push({ filter, run });
   }
 
   let sweepTimer = null;
@@ -265,5 +273,5 @@
     sweep();
   }
 
-  window.NoScroll = { addHideRule, withText, showScreen, hideScreen, start, verdict };
+  window.NoScroll = { addHideRule, withText, onChange, showScreen, hideScreen, start, verdict };
 })();

@@ -34,7 +34,7 @@
     NS.showScreen({
       title: 'Snapchat refuse ce navigateur',
       text: 'La version web de Snapchat ne veut pas s’ouvrir ici. Ce n’est pas une panne de ton iPhone. ' +
-        'Tu peux masquer cet onglet dans Réglages.',
+        'Tu peux masquer Snapchat dans Réglages.',
       buttons: [
         { label: 'Réessayer', primary: true, onTap: function () { location.reload(); } },
         { label: 'Voir la page quand même', primary: false, onTap: NS.hideScreen },

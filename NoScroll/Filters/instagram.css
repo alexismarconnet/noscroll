@@ -12,15 +12,34 @@ a[href^="/reel/"],
 a[href^="/"][href*="/reel/"],
 a[href^="/"][href*="/reels/"],
 a[href*="instagram.com/reel/"],
-a[href*="instagram.com/reels/"],
+a[href*="instagram.com/reels/"] {
+  display: none !important;
+}
 
 /*
- * Publications du fil qui sont des Reels : on masque toute la publication.
+ * Publications du fil qui sont des Reels : elles restent dans la page, avec une hauteur nulle.
+ * Surtout pas « display: none » : Instagram place chaque publication d'après la suivante, et un
+ * élément retiré fausse ses calculs. Le fil se vidait dès qu'on défilait vite.
  * Seulement sur l'accueil (« / ») : ailleurs, un post ouvert seul laisserait une page blanche.
  * Un lien /reels/audio/ ne compte pas : une simple photo en musique peut en avoir un.
  */
 html[data-noscroll-path="/"] article:has(a[href*="/reel/"]),
 html[data-noscroll-path="/"] article:has(a[href*="/reels/"]:not([href*="/reels/audio/"])) {
+  height: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden !important;
+  visibility: hidden !important;
+}
+
+/* @filtre igAppButton */
+
+/* Liens vers l'App Store et vers l'appli officielle */
+a[href*="apps.apple.com"],
+a[href*="itunes.apple.com"],
+a[href^="instagram:"] {
   display: none !important;
 }
 

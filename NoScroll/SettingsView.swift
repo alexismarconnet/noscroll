@@ -4,6 +4,7 @@ struct SettingsView: View {
     let store: WebViewStore
     @ObservedObject var usage: UsageTracker
 
+    @Environment(\.dismiss) private var dismiss
     @AppStorage(SettingKey.showSnap) private var showSnap = false
     @AppStorage(SettingKey.reminder) private var reminder = true
     @State private var pendingChange: PendingChange?
@@ -19,7 +20,7 @@ struct SettingsView: View {
                 }
 
                 Section("Général") {
-                    Toggle("Afficher l'onglet Snap", isOn: $showSnap)
+                    Toggle("Afficher Snapchat à l'accueil", isOn: $showSnap)
                     ProtectedToggle(title: "Pause de \(PauseGate.pauseSeconds) secondes à l'ouverture",
                                     key: SettingKey.pause, defaultValue: true, pendingChange: $pendingChange)
                 }
@@ -46,6 +47,9 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Réglages")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Terminé") { dismiss() } }
+            }
             .sheet(item: $pendingChange) { WaitScreen(change: $0) }
             .confirmationDialog("Se déconnecter de tous les sites ?", isPresented: $confirmLogout, titleVisibility: .visible) {
                 Button("Se déconnecter", role: .destructive) {

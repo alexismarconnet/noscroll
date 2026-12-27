@@ -1,0 +1,101 @@
+<!--
+  Faux fil Instagram, lu par les tests sur PC et par ceux de l'iPhone simulé.
+  La liste marche comme celle du vrai site (relevé en décembre 2026) : seules les publications proches
+  de l'écran existent dans la page. La place des autres est réservée par des marges, calculées d'après
+  les hauteurs mesurées. Une publication est mesurée jusqu'au début de la suivante.
+  window.FEED.wrapped : chaque publication est emballée dans un bloc.
+-->
+<style>body { margin: 0 } article { box-sizing: border-box; border-bottom: 1px solid #ccc; margin: 0 }</style>
+<main><div id="list"></div></main>
+<script>
+(function () {
+  const wrapped = Boolean(window.FEED && window.FEED.wrapped);
+  const BATCH = 12, MAX = 240, ESTIMATED = 600, OVERSCAN = 3;
+  let seed = 7;
+  const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const items = [];
+  const sizes = new Map();
+  const nodes = new Map();
+  const list = document.getElementById('list');
+  let from = 0, to = 4, loading = false;
+
+  // Fournées 3 à 5 : uniquement des Reels, comme cela arrive en vrai.
+  function addBatch() {
+    const batch = items.length / BATCH;
+    for (let i = 0; i < BATCH; i += 1) {
+      const onlyReels = batch >= 3 && batch <= 5;
+      items.push({ reel: onlyReels || random() < 0.55, height: 480 + Math.round(random() * 420) });
+    }
+  }
+  const size = (i) => (sizes.has(i) ? sizes.get(i) : ESTIMATED);
+  const distance = (a, b) => { let sum = 0; for (let i = a; i < b; i += 1) sum += size(i); return sum; };
+  const empty = (a, b) => { let n = 0; for (let i = a; i < b; i += 1) if (size(i) === 0) n += 1; return n; };
+  function firstAt(y) {
+    let sum = 0;
+    for (let i = 0; i < items.length; i += 1) { sum += size(i); if (sum > y) return i; }
+    return items.length;
+  }
+  function lastAt(y) {
+    let sum = 0;
+    for (let i = 0; i < items.length; i += 1) {
+      sum += size(i);
+      if (sum > y && !(i + 1 < items.length && size(i + 1) === 0)) return i;
+    }
+    return items.length;
+  }
+  function build(i) {
+    const { reel, height } = items[i];
+    const article = document.createElement('article');
+    article.dataset.index = i;
+    article.dataset.kind = reel ? 'reel' : 'photo';
+    article.style.height = `${height}px`;
+    article.innerHTML = `<a href="/compte/">compte</a> <a href="${reel ? '/reel/R' : '/p/P'}${i}/">date</a><p>Publication ${i}</p>`;
+    if (!wrapped) return article;
+    const box = document.createElement('div');
+    box.append(article);
+    return box;
+  }
+  function render() {
+    list.style.cssText = 'display:flex;flex-direction:column;position:relative';
+    list.style.paddingTop = `${distance(0, from)}px`;
+    list.style.paddingBottom = `${distance(to, items.length)}px`;
+    const children = [];
+    for (let i = from; i < Math.min(to, items.length); i += 1) {
+      if (!nodes.has(i)) nodes.set(i, build(i));
+      children.push(nodes.get(i));
+    }
+    for (const i of nodes.keys()) if (i < from || i >= to) nodes.delete(i);
+    list.replaceChildren(...children);
+    requestAnimationFrame(measure);
+  }
+  function measure() {
+    [...list.children].forEach((element, k) => {
+      const box = element.getBoundingClientRect();
+      const next = element.nextElementSibling;
+      let height = 0;
+      if (box.height !== 0) {
+        const end = next ? next.getBoundingClientRect().top
+          : list.getBoundingClientRect().bottom - (parseFloat(list.style.paddingBottom) || 0);
+        height = end - box.top;
+      }
+      sizes.set(from + k, height);
+    });
+  }
+  function update(mayLoad) {
+    const top = Math.max(0, -list.getBoundingClientRect().top);
+    const start = firstAt(top);
+    const end = lastAt(top + innerHeight) + 1;
+    const newFrom = Math.max(0, start - OVERSCAN - empty(0, start));
+    const newTo = end + OVERSCAN + empty(end, items.length);
+    if (newFrom !== from || newTo !== to) { from = newFrom; to = newTo; render(); }
+    // La suite n'est demandée que lors d'un défilement, à moins de deux écrans de la fin.
+    if (mayLoad && !loading && items.length < MAX && list.scrollHeight - top - innerHeight < 2 * innerHeight) {
+      loading = true;
+      setTimeout(() => { addBatch(); loading = false; render(); requestAnimationFrame(() => update(false)); }, 60);
+    }
+  }
+  addBatch();
+  addEventListener('scroll', () => requestAnimationFrame(() => update(true)), { passive: true });
+  render();
+})();
+</script>

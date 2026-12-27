@@ -2,7 +2,7 @@
 
 Une appli iPhone pour utiliser Instagram, YouTube et Snapchat **sans les vidéos courtes** (Reels, Shorts, Spotlight).
 
-NoScroll est un navigateur : il ouvre la version web de chaque site et masque ou bloque les vidéos courtes. Tu te connectes normalement sur les sites. Rien n'est collecté : tes connexions, tes réglages et ton temps d'utilisation restent sur l'iPhone.
+NoScroll ouvre la version web de chaque site en plein écran, et masque ou bloque les vidéos courtes. Tu te connectes normalement sur les sites. Rien n'est collecté : tes connexions, tes réglages et ton temps d'utilisation restent sur l'iPhone.
 
 Projet personnel, sans lien avec Instagram, YouTube ou Snapchat.
 
@@ -12,9 +12,9 @@ Projet personnel, sans lien avec Instagram, YouTube ou Snapchat.
 
 | Site | Par défaut | En option (dans Réglages) |
 |---|---|---|
-| Instagram | Onglet Reels masqué, pages Reels bloquées, Reels retirés du fil | Bloquer Explorer |
+| Instagram | Onglet Reels masqué, pages Reels bloquées, Reels retirés du fil, bouton « Ouvrir Instagram » masqué | Bloquer Explorer |
 | YouTube | Shorts masqués ; un lien vers un Short s'ouvre comme une vidéo normale (ou est bloqué si YouTube le refuse) ; bouton « Ouvrir app » masqué | Masquer les suggestions sous les vidéos, masquer les recommandations de l'accueil |
-| Snapchat | Onglet caché : active « Afficher l'onglet Snap » pour l'essayer. Spotlight, Stories et Discover y sont bloqués | |
+| Snapchat | Absent de l'accueil : active « Afficher Snapchat à l'accueil » pour l'essayer. Spotlight, Stories et Discover y sont bloqués | |
 
 Pour t'aider à tenir :
 
@@ -23,11 +23,17 @@ Pour t'aider à tenir :
 - **30 secondes d'attente** pour couper une protection ou augmenter une limite. Remettre une protection est immédiat.
 - **Temps passé** aujourd'hui et sur 7 jours, dans Réglages.
 
-Toucher deux fois rapidement l'onglet déjà ouvert ramène à l'accueil du site.
+### Comment s'en servir
+
+- **L'accueil** s'ouvre au lancement : choisis un site, il s'affiche en plein écran. Pour en changer, il faut revenir à l'accueil, il n'y a pas de passage direct.
+- **Le petit bouton rond** ramène à l'accueil. Tu peux le glisser où tu veux. Un appui long propose de recharger la page.
+- **Page précédente :** glisse le doigt depuis le bord gauche de l'écran.
+- **Recharger :** tire la page vers le bas.
+- **Réglages :** la roue dentée de l'accueil.
 
 ## Ses limites
 
-- Ce sont les **versions web** : un peu moins fluides que les vraies applis.
+- Ce sont les **versions web** : un peu moins fluides que les vraies applis, avec une petite barre au-dessus du clavier.
 - **Pas de notifications** des sites (messages, likes...). NoScroll envoie une seule notification : la veille de son expiration.
 - Instagram : la publication de stories est limitée.
 - Instagram : un Reel envoyé en message est bloqué aussi.
@@ -61,7 +67,7 @@ Toucher deux fois rapidement l'onglet déjà ouvert ramène à l'accueil du site
 
 ### 5. Tous les 7 jours
 
-Relance Sideloadly avec **le même .ipa et le même identifiant Apple**, sans supprimer l'appli : tes connexions et réglages sont conservés. La date limite est affichée dans l'onglet Réglages de NoScroll, et une notification te prévient la veille à 18 h (si tu as accepté les notifications à la première ouverture).
+Relance Sideloadly avec le .ipa et **le même identifiant Apple**, sans supprimer l'appli : tes connexions et réglages sont conservés. La date limite est affichée dans les Réglages de NoScroll, et une notification te prévient la veille à 18 h (si tu as accepté les notifications à la première ouverture).
 
 Sideloadly propose aussi un rafraîchissement automatique en Wi-Fi. Active-le s'il est disponible : le PC doit être allumé et sur le même réseau.
 
@@ -80,7 +86,7 @@ Les sites changent régulièrement. Il faut alors mettre à jour les « sélecte
 | Un élément devrait être masqué | `instagram.css`, `youtube.css` ou `snapchat.css` |
 | Une adresse devrait être bloquée ou autorisée | `sites.json`, partie `rules` |
 | La connexion s'ouvre dans Safari au lieu de rester dans l'appli | `sites.json`, partie `login` |
-| Un onglet doit être reconnu par son texte | `youtube.js` ou `snapchat.js` (bloc « À METTRE À JOUR » en haut) |
+| Un onglet ou un bouton doit être reconnu par son texte | `instagram.js`, `youtube.js` ou `snapchat.js` (bloc « À METTRE À JOUR » en haut) |
 
 Pour modifier et obtenir une nouvelle appli, sans rien installer :
 
@@ -118,7 +124,7 @@ GitHub les lance tout seul à chaque modification. **Si un test échoue, aucun .
 
 | Test | Ce qu'il vérifie | Quand |
 |---|---|---|
-| Filtres | Masquage, blocage et retour en arrière, sur des pages factices, avec les moteurs de Safari et de Chrome | À chaque modification |
+| Filtres | Masquage, blocage, retour en arrière et défilement rapide du fil, sur des pages factices, avec les moteurs de Safari et de Chrome | À chaque modification |
 | Appli | La logique, la vraie page web d'iOS, et l'appli entière touchée « au doigt » dans un iPhone simulé | À chaque modification |
 | [Vrais sites](../../actions/workflows/sites.yml) | Les filtres correspondent encore aux sites d'aujourd'hui | Chaque lundi, et quand un filtre change |
 

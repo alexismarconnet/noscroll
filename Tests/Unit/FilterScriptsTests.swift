@@ -29,7 +29,7 @@ final class FilterScriptsTests: XCTestCase {
             XCTAssertEqual(rules.map { $0["pattern"] }, platform.site.rules.map(\.pattern))
             XCTAssertTrue(rules.allSatisfy { $0["block"] != nil || $0["redirect"] != nil })
 
-            XCTAssertEqual(config["css"] as? String, Resources.text(platform.rawValue + ".css"))
+            XCTAssertEqual(config["css"] as? String, Resources.text("app.css") + Resources.text(platform.rawValue + ".css"))
         }
     }
 

@@ -98,7 +98,7 @@ jobs:
         run: |
           app=build/Build/Products/Release-iphoneos/NoScroll.app
           # Sans ces fichiers, l'appli s'ouvrirait mais ne filtrerait rien.
-          for f in sites.json style.js common.js {instagram,youtube,snapchat}.{js,css} Assets.car; do
+          for f in sites.json app.css style.js common.js {instagram,youtube,snapchat}.{js,css} Assets.car; do
             test -s "$app/$f" || { echo "::error::Fichier absent de l'appli : $f"; exit 1; }
           done
           # Le code réservé aux tests (TestMode.swift) ne doit pas exister dans l'appli distribuée.
