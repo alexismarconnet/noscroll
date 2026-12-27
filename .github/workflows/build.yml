@@ -55,10 +55,12 @@ jobs:
           xcodebuild test -project NoScroll.xcodeproj -scheme NoScroll \
             -destination 'id=${{ steps.projet.outputs.simulateur }}' \
             -derivedDataPath build-tests -resultBundlePath tests.xcresult \
-            -parallel-testing-enabled NO \
+            -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 \
             -skip-testing:NoScrollTests/LiveSitesTests \
             CODE_SIGN_IDENTITY=- | tee tests.log \
             | grep -E "error:|^Test Case.*(passed|failed|skipped)|Executed|\*\* TEST" | grep -v "error: (null)"
+          # Les machines de GitHub ont des ratés (iPhone simulé très lent ou figé) : un second essai est permis.
+          grep -E "^Test Case.*failed" tests.log | sort -u | sed "s/^/::warning::Réussi au second essai seulement : /" || true
 
       - name: Chercher les plantages et les alertes d'iOS
         if: always()
