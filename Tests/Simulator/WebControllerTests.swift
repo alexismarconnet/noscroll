@@ -243,9 +243,12 @@ final class WebControllerTests: WebTestCase {
     func testLoadingScreenGivesWayToThePage() async throws {
         let controller = try makeController(.instagram)
         XCTAssertFalse(controller.isReady)
-        try await show("<style>body { background: rgb(12, 16, 20) }</style><p>x</p>", at: home, in: controller)
-        let ready = await eventually { controller.isReady }
-        XCTAssertTrue(ready)
+        try await show("<style>body { background: rgb(12, 16, 20) }</style>", at: home, in: controller)
+        await wait(seconds: 2)
+        XCTAssertFalse(controller.isReady, "une page encore vide reste cachée")
+        await js("document.body.insertAdjacentHTML('beforeend', '<p>texte</p>'); 1", in: controller)
+        let ready = await eventually(timeout: 5) { controller.isReady }
+        XCTAssertTrue(ready, "elle apparaît dès qu'elle a quelque chose à montrer")
         let colored = await eventually {
             var red: CGFloat = 1
             controller.pageColor?.getRed(&red, green: nil, blue: nil, alpha: nil)

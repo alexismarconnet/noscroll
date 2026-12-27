@@ -30,6 +30,7 @@ final class WebController: NSObject, ObservableObject {
     var openOutside: (URL) -> Void = { UIApplication.shared.open($0) }
 
     private var hasLoaded = false
+    private var waitingForPage: Task<Void, Never>?
     private var needsReload = false
     private var redirects = RedirectCounter()
     private let defaults: UserDefaults
@@ -93,7 +94,7 @@ final class WebController: NSObject, ObservableObject {
         needsReload = false
         blockedTitle = nil
         errorMessage = nil
-        if webView.url == nil {
+        if webView.backForwardList.currentItem == nil {   // aucune page ne s'est encore ouverte
             goHome()
         } else {
             webView.reload()
@@ -113,7 +114,7 @@ final class WebController: NSObject, ObservableObject {
         errorMessage = nil
         #if DEBUG
         if let page = TestMode.page() {
-            webView.loadSimulatedRequest(request, responseHTML: page)
+            if !page.isEmpty { webView.loadSimulatedRequest(request, responseHTML: page) }
             return
         }
         #endif
@@ -134,12 +135,32 @@ final class WebController: NSObject, ObservableObject {
             source: scripts.logic, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .page))
     }
 
-    /// Laisse à la page le temps de dessiner ses premiers éléments, sans attendre la fin du chargement.
-    private func showPageSoon() {
+    /// Vrai si la page a un texte ou une image à montrer. Avant, elle est blanche.
+    private static let hasContent = """
+        Boolean(document.body) && (document.body.innerText.trim() !== ''
+          || [...document.querySelectorAll('img, svg, video, canvas')].some(e => e.getBoundingClientRect().height > 20))
+        """
+
+    /// Montre la page dès qu'elle a dessiné quelque chose, sans attendre la fin du chargement.
+    /// Au bout de 10 secondes, on la montre telle quelle.
+    private func showPageWhenDrawn() {
         guard !isReady else { return }
-        Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 800_000_000)
-            self?.isReady = true
+        waitingForPage?.cancel()
+        waitingForPage = Task { [weak self] in
+            for _ in 0..<40 {
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                guard let self, !Task.isCancelled else { return }
+                if await self.hasDrawnSomething() { break }
+            }
+            if !Task.isCancelled { self?.isReady = true }
+        }
+    }
+
+    private func hasDrawnSomething() async -> Bool {
+        await withCheckedContinuation { continuation in
+            webView.evaluateJavaScript(Self.hasContent) { value, _ in
+                continuation.resume(returning: value as? Bool ?? false)
+            }
         }
     }
 
@@ -149,10 +170,7 @@ final class WebController: NSObject, ObservableObject {
 
     private func loadEnded(with error: Error? = nil) {
         refreshControl.endRefreshing()
-        guard let error = error as NSError? else {
-            isReady = true
-            return
-        }
+        guard let error = error as NSError? else { return }
         // Annulations normales : nouvelle page demandée entre-temps, ou blocage par NoScroll.
         let cancelled = error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled
         let stoppedByWebKit = error.domain == "WebKitErrorDomain"
@@ -201,7 +219,7 @@ extension WebController: WKNavigationDelegate {
         blockedTitle = nil
         errorMessage = nil
         redirects.reset()
-        showPageSoon()
+        showPageWhenDrawn()
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

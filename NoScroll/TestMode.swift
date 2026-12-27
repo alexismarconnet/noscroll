@@ -16,9 +16,11 @@ enum TestMode {
     }
 
     /// Page factice à la place de l'accueil du site : ces tests ne dépendent pas d'Internet.
+    /// Avec « lent », la première demande reste sans réponse (page vide).
     static func page() -> String? {
-        guard environment["NOSCROLL_TEST_PAGES"] != nil else { return nil }
+        guard let mode = environment["NOSCROLL_TEST_PAGES"] else { return nil }
         pagesLoaded += 1
+        if mode == "lent" && pagesLoaded == 1 { return "" }
         return """
             <!doctype html><html lang="fr"><head><meta name="viewport" content="width=device-width"></head>
             <body style="font: 20px -apple-system">

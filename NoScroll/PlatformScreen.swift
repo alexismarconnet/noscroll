@@ -46,7 +46,7 @@ struct PlatformScreen: View {
             MessageScreen(symbol: "wifi.exclamationmark", title: "La page ne s'ouvre pas",
                           text: message, button: "Réessayer", action: controller.reload)
         } else if !controller.isReady {
-            LoadingScreen(platform: platform)
+            LoadingScreen(platform: platform, onRetry: controller.reload)
         }
     }
 

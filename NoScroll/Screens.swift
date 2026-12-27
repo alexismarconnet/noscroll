@@ -33,16 +33,29 @@ struct MessageScreen: View {
 /// Pendant que le site s'ouvre : son icône, plutôt qu'une page blanche.
 struct LoadingScreen: View {
     let platform: Platform
+    let onRetry: () -> Void
+    @State private var isLong = false
+    @State private var tries = 0
 
     var body: some View {
         VStack(spacing: 22) {
-            PlatformIcon(platform: platform, size: 76)
-            ProgressView()
+            PlatformIcon(platform: platform, size: 76).accessibilityHidden(true)
+            ProgressView().accessibilityLabel("Ouverture de \(platform.title)")
+            if isLong {
+                Text("C'est plus long que d'habitude.").foregroundColor(.secondary)
+                Button("Réessayer") {
+                    tries += 1
+                    onRetry()
+                }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(.systemBackground))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Ouverture de \(platform.title)")
+        .task(id: tries) {
+            isLong = false
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
+            if !Task.isCancelled { isLong = true }
+        }
     }
 }
 

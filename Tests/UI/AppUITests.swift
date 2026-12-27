@@ -18,8 +18,8 @@ final class AppUITests: XCTestCase {
 
     /// Repart d'une appli neuve avec ces réglages, ou garde les données du lancement précédent.
     /// Les sites sont remplacés par une page factice (TestMode.swift).
-    private func launch(_ settings: [String: Any] = [:], keepingData: Bool = false) throws {
-        app.launchEnvironment = ["NOSCROLL_TEST_PAGES": "1"]
+    private func launch(_ settings: [String: Any] = [:], keepingData: Bool = false, pages: String = "1") throws {
+        app.launchEnvironment = ["NOSCROLL_TEST_PAGES": pages]
         if !keepingData {
             let all = settings.merging(["reminder": false]) { value, _ in value }   // pas de demande d'iOS à l'écran
             let json = try JSONSerialization.data(withJSONObject: all)
@@ -117,6 +117,18 @@ final class AppUITests: XCTestCase {
         open("instagram")
         XCTAssertTrue(page(1).waitForExistence(timeout: 10), "la page d'Instagram est restée")
         XCTAssertFalse(page(3).waitForExistence(timeout: 2), "rien ne s'est rechargé")
+    }
+
+    func testSlowLoadingOffersToRetry() throws {
+        try launch(["pause": false], pages: "lent")
+        open("instagram")
+        let retry = app.buttons["Réessayer"]
+        XCTAssertFalse(retry.waitForExistence(timeout: 3), "pas tout de suite")
+        XCTAssertTrue(retry.waitForExistence(timeout: 30), "au bout de 10 s sans réponse")
+        retry.tap()
+        XCTAssertTrue(page(2).waitForExistence(timeout: Self.pageDelay))
+        waitUntil(15, "l'écran de chargement s'efface") { !retry.exists }
+        XCTAssertTrue(app.webViews.buttons["Ouvrir la page des Reels"].isHittable, "la page est utilisable")
     }
 
     func testExitButtonCanBeMovedAndStaysThere() throws {
@@ -299,6 +311,7 @@ final class AppUITests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 100), "limite d'une minute")
         XCTAssertFalse(page(1).exists, "la page n'est plus accessible")
 
+        Thread.sleep(forTimeInterval: 1)   // un humain ne touche pas l'écran à l'instant où il change
         app.buttons["Revenir à l'accueil"].tap()
         open("youtube")
         XCTAssertTrue(page(2).waitForExistence(timeout: Self.pageDelay), "YouTube n'est pas concerné")
