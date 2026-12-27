@@ -18,7 +18,7 @@ final class SettingsTests: XCTestCase {
 
     /// Sans rien régler, les vidéos courtes sont bloquées partout.
     func testShortVideosAreBlockedByDefault() {
-        XCTAssertEqual(defaults.enabledFilters(for: .instagram), ["igReels"])
+        XCTAssertEqual(defaults.enabledFilters(for: .instagram), ["igReels", "igAppButton"])
         XCTAssertEqual(defaults.enabledFilters(for: .youtube), ["ytShorts", "ytAppButton"])
         XCTAssertEqual(defaults.enabledFilters(for: .snapchat), ["snapSpotlight", "snapStories"])
     }
